@@ -1132,6 +1132,7 @@ var QUALITY_NAMES=['','普通','精良','稀有','史诗','传说'];
 var QUALITY_COLORS=['','#9e9e9e','#4caf50','#2196f3','#9c27b0','#ffd54f'];
 
 // ===== 状态(gem→gold重命名) =====
+var _pendingOffline=null;
 var S={gold:5000,silver:20000,exp:10000,advPill:200,sta:120,stage:1,lastOnline:Date.now(),own:{},team:[null,null,null,null,null,null,null,null,null],ch:{},bt:null,
   summonPity:0,summonPool:0,shopRefreshLeft:5,shopRefreshDay:0,
   equipTab:'equip',equipCat:'weapon',equipSelected:[],
@@ -1460,7 +1461,10 @@ function enterGame(){
   var c=document.getElementById('cover-screen');
   if(!c)return;
   c.classList.add('fade-out');
-  setTimeout(function(){if(c.parentNode)c.parentNode.removeChild(c)},700);
+  setTimeout(function(){
+    if(c.parentNode)c.parentNode.removeChild(c);
+    if(_pendingOffline){var inc=_pendingOffline;_pendingOffline=null;showOfflinePopup(inc)}
+  },700);
 }
 function showSaveModal(){
   var box=document.getElementById('save-box');
@@ -3040,7 +3044,7 @@ function init(){
   if(income){
     S.exp+=income.exp;S.silver+=income.silver;S.advPill+=income.advPill;
     S.lastOnline=Date.now();save();
-    setTimeout(function(){showOfflinePopup(income)},500);
+    _pendingOffline=income;
   }
   resizeGame();
   var frame=document.querySelector('.game-frame');
