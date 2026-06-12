@@ -1840,7 +1840,9 @@ function onFmHeroClick(id){
   var idx=S.team.indexOf(id);
   if(idx>=0){
     // 已上阵，点击下阵
-    S.team[idx]=null;save();renderFormation();toast('已下阵');
+    // 清除所有相同id的slot（防残留重复）
+    for(var i=0;i<9;i++){if(S.team[i]===id)S.team[i]=null}
+    save();renderFormation();toast('已下阵');
   }else{
     // 未上阵，找第一个空格上阵
     var count=S.team.filter(Boolean).length;
@@ -1869,6 +1871,8 @@ function showFormationSelect(slotIdx){
 
 function deployToFormation(id){
   if(_formationSlot<0||_formationSlot>8)return;
+  // 防重复：如果此英雄已在其他slot，先移除
+  for(var i=0;i<9;i++){if(S.team[i]===id&&i!==_formationSlot){S.team[i]=null;break}}
   var count=S.team.filter(Boolean).length;
   if(count>=5){toast('最多上阵5个忍者');return}
   S.team[_formationSlot]=id;save();closeSelect();renderFormation();toast('已上阵');
@@ -1927,6 +1931,8 @@ function showHeroSelect(slotIdx){
 function closeSelect(){_selectSlot=-1;document.getElementById('select-modal').classList.remove('show')}
 function deployHero(id){
   if(_selectSlot<0)return;
+  // 防重复：如果此英雄已在其他slot，先移除
+  for(var i=0;i<9;i++){if(S.team[i]===id&&i!==_selectSlot){S.team[i]=null;break}}
   var count=S.team.filter(Boolean).length;
   if(count>=5){toast('阵容已满(最多5人)');return}
   S.team[_selectSlot]=id;save();closeSelect();renderTeam();toast('已上阵');
@@ -1936,7 +1942,10 @@ function undeployHero(id){
   save();closeModal();renderTeam();toast('已下阵');
 }
 function deployFromDetail(id){
-  if(S.team.filter(Boolean).length>=5){toast('阵容已满(最多5人)');return}
+  // 如果已上阵，不下阵
+  if(S.team.indexOf(id)>=0){toast('该忍者已上阵');return}
+  var count=S.team.filter(Boolean).length;
+  if(count>=5){toast('阵容已满(最多5人)');return}
   for(var i=0;i<9;i++){if(!S.team[i]){S.team[i]=id;save();closeModal();renderTeam();toast('已上阵');return}}
   toast('阵容已满');
 }
