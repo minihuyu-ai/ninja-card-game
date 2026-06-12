@@ -1,0 +1,2938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no,maximum-scale=1.0,viewport-fit=cover">
+<title>忍界·卡牌</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#080810;--card:#12121e;--border:#252538;--text:#dddde5;--dim:#5a5a70;
+  --accent:#4fc3f7;--fire:#ff6b35;--water:#4fc3f7;--wind:#66bb6a;--light:#ffd54f;--dark:#ba68c8;
+  --tank:#4caf50;--warrior:#ff9800;--mage:#7c4dff;--support:#26c6da;
+  --gold:#ffd54f;--silver-c:#b0bec5;
+}
+html,body{height:100%;overflow:hidden;touch-action:manipulation}
+body{background:#000;color:var(--text);font-family:'Microsoft YaHei','PingFang SC',sans-serif}
+
+.game-frame{width:430px;height:688px;position:relative;
+  background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+
+.screen{display:none;flex:1;flex-direction:column;overflow:hidden;position:relative}
+.screen.active{display:flex}
+.screen .scroll{overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}
+.gap4{gap:4px}.gap6{gap:6px}.gap8{gap:8px}.gap10{gap:10px}.gap12{gap:12px}
+.flex1{flex:1}.bold{font-weight:700}.sm{font-size:11px}.xs{font-size:9px}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.btn{padding:10px 22px;border:1px solid var(--border);background:var(--card);color:var(--text);
+  border-radius:8px;cursor:pointer;font-size:13px;transition:all .12s;user-select:none;
+  font-weight:700;letter-spacing:1px}
+.btn:active{transform:scale(.94);opacity:.8}
+.btn-accent{border-color:var(--accent);color:var(--accent);background:rgba(79,195,247,.08)}
+.btn-fire{border-color:var(--fire);color:var(--fire);background:rgba(255,107,53,.08)}
+.btn-gold{border-color:var(--gold);color:var(--gold);background:rgba(255,213,79,.08)}
+.btn-sm{padding:5px 12px;font-size:11px;border-radius:6px}
+.btn-full{width:100%}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ===== 全局顶栏 ===== */
+.topbar{height:44px;background:#0c0c18;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 10px;gap:8px;flex-shrink:0}
+.topbar-avatar{width:30px;height:30px;border-radius:50%;border:2px solid var(--accent);
+  background:linear-gradient(135deg,#1a237e,#4fc3f7);display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0}
+.topbar-info{flex:1;min-width:0}
+.topbar-name{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-power{font-size:13px;font-weight:900;color:var(--gold);letter-spacing:1px}
+.topbar-res{font-size:10px;color:var(--dim);display:flex;gap:6px;align-items:center;flex-shrink:0}
+.topbar-res b{color:var(--text);font-size:11px}
+.topbar-res .res-add{font-size:8px;color:var(--accent);cursor:pointer;margin-left:1px}
+
+/* ===== 全局底栏(7按钮,修行放大) ===== */
+.navbar{height:52px;background:#0c0c18;border-top:1px solid var(--border);
+  display:flex;align-items:stretch;flex-shrink:0}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--dim);font-size:8px;gap:0px;transition:color .12s;font-weight:700}
+.nav-item.active{color:var(--accent)}
+.nav-icon{font-size:16px}
+.nav-center{flex:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;margin-top:-14px;z-index:2}
+.nav-center-icon{width:48px;height:48px;border-radius:50%;border:2px solid var(--accent);
+  background:linear-gradient(135deg,#0d2137,#1a3a5c);display:flex;align-items:center;justify-content:center;
+  font-size:22px;box-shadow:0 0 12px rgba(79,195,247,.3);transition:all .12s}
+.nav-center:active .nav-center-icon{transform:scale(.92)}
+.nav-center.active .nav-center-icon{border-color:var(--gold);box-shadow:0 0 16px rgba(255,213,79,.4)}
+.nav-center-text{font-size:8px;font-weight:700;color:var(--dim);margin-top:1px}
+.nav-center.active .nav-center-text{color:var(--accent)}
+.nav-item.locked{opacity:.35;cursor:default}
+
+/* ===== 卡牌系统 ===== */
+.card{background:var(--card);border:1.5px solid var(--border);border-radius:8px;
+  overflow:hidden;cursor:pointer;transition:all .12s;position:relative}
+.card:active{transform:scale(.95)}
+.card-xs{width:72px;height:96px}
+.card-sm{width:88px;height:118px}
+.card-md{width:108px;height:146px}
+.card-lg{width:150px;height:210px}
+
+.avatar{width:100%;aspect-ratio:1;position:relative;overflow:hidden;background:#0a0a14}
+.av-body{position:absolute;bottom:0;left:18%;width:64%;height:52%;border-radius:4px 4px 6px 6px}
+.av-head{position:absolute;top:10%;left:28%;width:44%;height:36%;border-radius:50% 50% 44% 44%}
+.av-eyes{position:absolute;top:38%;left:0;width:100%;display:flex;justify-content:space-around;padding:0 18%}
+.av-eye{width:22%;aspect-ratio:1;background:#fff;border-radius:50%}
+.av-wpn{position:absolute;top:18%;right:12%;width:10%;height:44%;border-radius:2px;transform:rotate(-12deg)}
+.av-star{position:absolute;top:2px;right:3px;font-size:10px;font-weight:900;color:#ffd54f;text-shadow:0 0 4px rgba(255,213,79,.5)}
+.av-star-sl{position:absolute;top:2px;left:3px;font-size:9px;font-weight:900;color:#4fc3f7;text-shadow:0 0 4px rgba(79,195,247,.5)}
+
+.fc-water .av-body{background:linear-gradient(160deg,#1565c0,#42a5f5)}
+.fc-water .av-head{background:linear-gradient(160deg,#1976d2,#64b5f6)}
+.fc-water .av-wpn{background:#90caf9}
+.fc-fire .av-body{background:linear-gradient(160deg,#d84315,#ff8a65)}
+.fc-fire .av-head{background:linear-gradient(160deg,#e64a19,#ffab91)}
+.fc-fire .av-wpn{background:#ffccbc}
+.fc-wind .av-body{background:linear-gradient(160deg,#2e7d32,#81c784)}
+.fc-wind .av-head{background:linear-gradient(160deg,#388e3c,#a5d6a7)}
+.fc-wind .av-wpn{background:#c8e6c9}
+.fc-light .av-body{background:linear-gradient(160deg,#f9a825,#fff176)}
+.fc-light .av-head{background:linear-gradient(160deg,#fbc02d,#fff59d)}
+.fc-light .av-wpn{background:#fff9c4}
+.fc-dark .av-body{background:linear-gradient(160deg,#6a1b9a,#ce93d8)}
+.fc-dark .av-head{background:linear-gradient(160deg,#7b1fa2,#e1bee7)}
+.fc-dark .av-wpn{background:#f3e5f5}
+
+.s1{border-color:#4a4a4a}.s2{border-color:#4caf50}.s3{border-color:#2196f3}
+.s4{border-color:#9c27b0}.s5{border-color:#ffd54f;box-shadow:0 0 10px rgba(255,213,79,.25)}
+
+.card-info{padding:3px 4px;text-align:center;background:rgba(0,0,0,.3)}
+.card-name{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.card-sub{font-size:10px;color:var(--dim);line-height:1.2}
+.card-lv{font-size:9px;color:#ffd54f;margin-left:2px;font-weight:700}
+
+/* ===== 木叶(主城) ===== */
+.konoha-bg{position:absolute;top:0;left:0;width:100%;height:100%;
+  background:linear-gradient(180deg,#0a0a18 0%,#0d1b2a 50%,#1a2a3a 80%,#0d1b2a 100%);z-index:0}
+.konoha-buildings{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;
+  padding:16px 20px;justify-items:center}
+.konoha-building{width:120px;height:100px;background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .15s;gap:4px}
+.konoha-building:active{transform:scale(.94);background:rgba(79,195,247,.06)}
+.konoha-building-icon{font-size:32px}
+.konoha-building-name{font-size:12px;font-weight:700}
+.konoha-building-desc{font-size:9px;color:var(--dim)}
+
+/* ===== 修行页(核心!) ===== */
+.train-scene{position:relative;height:200px;overflow:hidden;margin:4px 10px;
+  border-radius:10px;border:1px solid var(--border);
+  background:linear-gradient(180deg,#06061a 0%,#0e1428 50%,#0d1b2a 80%,#162232 100%)}
+.train-bg{position:absolute;top:0;left:0;width:200%;height:100%;
+  background:repeating-linear-gradient(90deg,transparent 0,transparent 59px,rgba(255,255,255,.02) 59px,rgba(255,255,255,.02) 60px);
+  animation:scrollBg 6s linear infinite}
+.train-ground{position:absolute;bottom:30px;left:0;width:200%;height:2px;
+  background:repeating-linear-gradient(90deg,rgba(79,195,247,.25) 0,rgba(79,195,247,.25) 18px,transparent 18px,transparent 40px);
+  animation:scrollBg 6s linear infinite}
+.train-ground-deco{position:absolute;bottom:10px;left:0;width:100%;height:18px;z-index:1}
+.train-deco{position:absolute;font-size:12px;animation:decoFloat 3s ease-in-out infinite alternate;opacity:.7}
+@keyframes decoFloat{0%{transform:translateY(0)}100%{transform:translateY(-3px)}}
+@keyframes scrollBg{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+.train-formation{position:absolute;left:10px;top:50%;transform:translateY(-55%);
+  display:flex;align-items:flex-end;gap:3px;z-index:3}
+.train-col{display:flex;flex-direction:column;gap:4px}
+.train-col.back-col{transform:scale(.65);opacity:.7;margin-bottom:10px}
+.train-col.mid-col{transform:scale(.8);margin-bottom:6px}
+.train-col.front-col{transform:scale(1)}
+.train-hero-unit{width:34px;height:34px;border-radius:50%;border:2px solid;
+  display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;
+  transition:transform .2s;position:relative}
+.train-hero-unit.atk{animation:trainAtk .4s ease-out}
+@keyframes trainAtk{0%{transform:scale(1) translateX(0)}30%{transform:scale(1.4) translateX(12px);filter:brightness(2)}100%{transform:scale(1) translateX(0)}}
+.train-enemy{position:absolute;width:28px;height:28px;border-radius:50%;
+  background:radial-gradient(circle,#ff5252,#c62828);border:2px solid #ff8a80;
+  animation:enemyMove 4s linear forwards;z-index:2}
+@keyframes enemyMove{0%{transform:translateX(0);opacity:1}85%{opacity:1}100%{transform:translateX(-420px);opacity:0}}
+.train-enemy.hit{animation:enemyHit .3s ease-out forwards}
+@keyframes enemyHit{0%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:.4;filter:brightness(3)}100%{transform:scale(0);opacity:0}}
+
+.train-chapter{font-size:12px;color:var(--accent);text-align:center;padding:2px 12px 0;font-weight:900;letter-spacing:2px}
+.train-income-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;
+  font-size:10px;color:var(--dim);background:rgba(0,0,0,.2);margin:2px 10px;border-radius:6px}
+.train-income-bar b{color:var(--accent)}
+.train-income-detail{display:flex;gap:10px;font-size:10px;padding:2px 12px 4px;color:var(--dim)}
+.train-income-detail b{color:var(--text)}
+
+.train-drops{padding:4px 12px}
+.train-drops-title{font-size:10px;color:var(--dim);margin-bottom:4px;font-weight:700}
+.train-drops-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.train-drop-item{width:44px;height:44px;background:var(--card);border:1px solid var(--border);border-radius:8px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;font-size:9px;color:var(--dim)}
+.train-drop-item .drop-icon{font-size:18px}
+
+.train-btns{display:flex;gap:6px;padding:6px 12px 8px;justify-content:center}
+.train-btn{flex:1;padding:12px 8px;border-radius:10px;text-align:center;cursor:pointer;
+  font-weight:900;font-size:13px;letter-spacing:1px;transition:all .12s;border:1.5px solid}
+.train-btn:active{transform:scale(.94)}
+.train-btn-fast{background:rgba(79,195,247,.1);border-color:var(--accent);color:var(--accent)}
+.train-btn-boss{background:rgba(255,107,53,.1);border-color:var(--fire);color:var(--fire);
+  font-size:14px;padding:14px 8px}
+.train-btn-str{background:rgba(255,213,79,.08);border-color:var(--gold);color:var(--gold)}
+.train-btn-icon{font-size:18px;display:block;margin-bottom:2px}
+
+/* ===== 战斗页 ===== */
+.battle-field-lr{flex:1;position:relative;display:flex;overflow:hidden;padding:4px 6px;gap:0}
+.battle-half{flex:1;display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;position:relative;min-width:0}
+.battle-half.ally-side{justify-content:flex-start;padding-right:0}
+.battle-half.enemy-side{justify-content:flex-start;padding-left:0}
+.battle-col{display:flex;flex-direction:column;gap:4px;align-items:center;position:relative}
+.battle-col.back-col{transform:scale(.75);opacity:.6;margin-bottom:8px}
+.battle-col.mid-col{transform:scale(.88);margin-bottom:4px}
+.battle-col.front-col{transform:scale(1)}
+.battle-col-label{font-size:7px;color:var(--dim);letter-spacing:1px;font-weight:700;opacity:.5;padding:0 2px}
+.battle-vs-lr{display:none}
+
+.b-unit{width:44px;height:58px;border-radius:6px;position:relative;text-align:center;
+  transition:all .2s;background:var(--card);border:1.5px solid var(--border);overflow:visible}
+.b-unit.enemy-unit{border-color:#d32f2f40;background:rgba(211,47,47,.06)}
+.b-unit .b-av{width:32px;height:32px;border-radius:50%;margin:2px auto 0;overflow:hidden;position:relative;
+  border:1.5px solid transparent}
+.b-unit .b-hp{height:3px;background:#222;border-radius:2px;margin:2px 3px 0}
+.b-unit .b-hp-fill{height:100%;border-radius:2px;transition:width .2s}
+.b-unit .b-nm{font-size:7px;white-space:nowrap;overflow:hidden;padding:0 2px;line-height:1.2;font-weight:700}
+.b-unit .b-lv{font-size:5px;color:#ffd54f;margin-left:1px}
+.b-unit.atk-right{animation:atkRight .35s ease-out}
+@keyframes atkRight{0%{transform:translateX(0)}35%{transform:translateX(28px) scale(1.1);filter:brightness(1.3)}100%{transform:translateX(0)}}
+.b-unit.atk-left{animation:atkLeft .35s ease-out}
+@keyframes atkLeft{0%{transform:translateX(0)}35%{transform:translateX(-28px) scale(1.1);filter:brightness(1.3)}100%{transform:translateX(0)}}
+.b-unit.skill-cast{animation:skillCastLR .5s ease-out}
+@keyframes skillCastLR{0%{transform:scale(1)}30%{transform:scale(1.3);box-shadow:0 0 14px 4px rgba(255,213,79,.5)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.b-unit.active{box-shadow:0 0 10px 2px var(--accent);border-color:var(--accent);z-index:2;transform:scale(1.1);transition:all .15s}
+.b-unit.hit{animation:hitShake .3s ease-out}
+@keyframes hitShake{0%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}100%{transform:translateX(0)}}
+.b-unit.dead-unit{opacity:.18;filter:grayscale(1);transform:scale(.8);transition:all .4s;pointer-events:none}
+.b-unit.flash-red{animation:flashRed .4s ease-out}
+@keyframes flashRed{0%,100%{background:var(--card)}50%{background:rgba(255,0,0,.4)}}
+.b-unit.has-burn{box-shadow:0 0 6px 1px #ff6b35}
+
+.rage-bar{height:2px;background:#222;border-radius:1px;margin:1px 3px 0}
+.rage-fill{height:100%;background:linear-gradient(90deg,#2196f3,#ff9800);border-radius:1px;transition:width .2s}
+.rage-full .rage-fill{animation:rageGlow .6s infinite alternate}
+@keyframes rageGlow{0%{background:#ffd54f}100%{background:#ff6b35;box-shadow:0 0 4px #ff6b35}}
+.b-unit .shield-bar{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#333;border-radius:0 0 6px 6px}
+.b-unit .shield-fill{height:100%;background:linear-gradient(90deg,#4fc3f7,#81d4fa);transition:width .2s}
+
+.battle-bottom{background:#06060c;border-top:1px solid var(--border);padding:4px 8px;display:flex;justify-content:space-between;align-items:center}
+.battle-vs-info{font-size:11px;font-weight:900;color:var(--dim);letter-spacing:1px}
+.battle-vs-info span{color:var(--accent)}
+.battle-round{font-size:10px;color:var(--dim)}
+
+.battle-log{height:60px;background:#06060c;border-top:1px solid var(--border);
+  padding:3px 8px;overflow-y:auto;font-size:9px;line-height:1.5}
+.battle-log .dmg{color:#ff5252}.battle-log .heal{color:#69f0ae}.battle-log .info{color:var(--dim)}
+.battle-log .skill{color:#ffd54f}.battle-log .burn{color:#ff6b35}
+
+.battle-bar{display:flex;gap:6px;padding:4px 10px;justify-content:center}
+
+.float-num{position:absolute;font-weight:900;pointer-events:none;z-index:20;left:50%;top:-2px;transform:translateX(-50%);
+  animation:floatUp .9s ease-out forwards;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+.float-num.fdmg{color:#ff5252;font-size:14px}
+.float-num.fcrit{color:#ffd54f;font-size:18px}
+.float-num.fheal{color:#69f0ae;font-size:14px}
+.float-num.fskill{color:#ffd54f;font-size:16px;text-shadow:0 0 6px #ff6b35}
+.float-num.fburn{color:#ff6b35;font-size:12px}
+@keyframes floatUp{0%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}50%{opacity:1;transform:translateX(-50%) translateY(-18px) scale(1.15)}100%{opacity:0;transform:translateX(-50%) translateY(-34px) scale(.85)}}
+
+/* ===== 战斗结算 ===== */
+.result-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.92);
+  display:none;z-index:250;justify-content:center;align-items:center;flex-direction:column;gap:12px;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.result-overlay.show{display:flex}
+.result-box{background:var(--card);border:1.5px solid var(--border);border-radius:16px;
+  padding:20px 24px;text-align:center;width:85%;max-width:320px;
+  animation:resultPop .4s cubic-bezier(.17,.67,.35,1.15)}
+@keyframes resultPop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+.result-icon{font-size:48px;margin-bottom:6px}
+.result-title{font-size:22px;font-weight:900;letter-spacing:3px;margin-bottom:10px}
+.result-title.win{color:#4caf50;text-shadow:0 0 12px rgba(76,175,80,.4)}
+.result-title.lose{color:#f44336;text-shadow:0 0 12px rgba(244,67,54,.4)}
+.result-title.draw{color:#ff9800;text-shadow:0 0 12px rgba(255,152,0,.4)}
+.result-mvp{background:rgba(255,213,79,.08);border:1px solid rgba(255,213,79,.2);border-radius:10px;
+  padding:8px;margin:6px 0;display:flex;align-items:center;gap:8px}
+.result-mvp-label{font-size:10px;color:var(--gold);font-weight:900}
+.result-mvp-name{font-size:14px;font-weight:900;flex:1}
+.result-mvp-dmg{font-size:11px;color:#ff5252;font-weight:700}
+.result-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;text-align:center}
+.result-stat{background:rgba(255,255,255,.03);border-radius:8px;padding:6px 4px}
+.result-stat-label{font-size:9px;color:var(--dim)}
+.result-stat-val{font-size:15px;font-weight:900;margin-top:2px}
+.result-rewards{background:rgba(255,213,79,.06);border:1px solid rgba(255,213,79,.15);border-radius:8px;
+  padding:8px;margin:6px 0;font-size:11px;color:#ffd54f;line-height:1.6}
+.result-rewards-title{font-size:9px;color:var(--dim);margin-bottom:3px}
+.result-countdown{font-size:9px;color:var(--dim);margin-top:6px}
+
+/* ===== 召唤页 ===== */
+.summon-area{padding:16px 14px;text-align:center}
+.summon-title{font-size:18px;font-weight:900;letter-spacing:2px}
+.summon-pity{font-size:10px;color:var(--gold);margin-top:4px;font-weight:700;
+  background:rgba(255,213,79,.06);border:1px solid rgba(255,213,79,.15);border-radius:6px;
+  padding:3px 10px;display:inline-block}
+.summon-pool-card{margin:8px 12px;background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:12px;position:relative;overflow:hidden}
+.summon-pool-card::before{content:'';position:absolute;top:-30px;right:-30px;width:80px;height:80px;
+  border-radius:50%;background:radial-gradient(circle,rgba(255,213,79,.08),transparent)}
+.summon-rate{font-size:10px;color:var(--dim);margin:4px 0}
+.summon-featured{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:4px 0}
+.summon-featured span{font-size:9px;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,.04)}
+.summon-btns{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.summon-btns .btn{flex:1;max-width:150px}
+.summon-pools{display:flex;gap:4px;justify-content:center;margin-top:10px;padding:0 12px}
+.summon-pool-tab{padding:4px 12px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--dim);transition:all .12s}
+.summon-pool-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(79,195,247,.08)}
+.summon-free-cd{font-size:9px;color:var(--dim);text-align:center;margin-top:4px}
+
+.summon-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.9);
+  display:none;z-index:100;justify-content:center;align-items:center;flex-direction:column;gap:12px;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.summon-overlay.show{display:flex}
+.summon-cards-wrap{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:360px;padding:0 16px}
+.flip-in{animation:flipIn .4s ease-out}
+@keyframes flipIn{0%{transform:rotateY(90deg) scale(.5);opacity:0}100%{transform:rotateY(0) scale(1);opacity:1}}
+
+/* ===== 商店页(货架式) ===== */
+.shop-shelves{padding:8px 12px}
+.shop-shelf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.shop-shelf-item{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:10px 8px;text-align:center;cursor:pointer;transition:all .12s;position:relative}
+.shop-shelf-item:active{transform:scale(.96)}
+.shop-shelf-icon{font-size:28px;margin-bottom:4px}
+.shop-shelf-name{font-size:11px;font-weight:700}
+.shop-shelf-desc{font-size:8px;color:var(--dim);margin-top:1px}
+.shop-shelf-price{font-size:11px;font-weight:900;margin-top:4px;display:flex;align-items:center;justify-content:center;gap:2px}
+.shop-shelf-price .price-icon{font-size:12px}
+.shop-discount{position:absolute;top:4px;right:4px;background:#f44336;color:#fff;font-size:8px;
+  padding:1px 4px;border-radius:3px;font-weight:700}
+.shop-header{display:flex;justify-content:space-between;align-items:center;padding:6px 12px}
+.shop-refresh{font-size:10px;color:var(--dim)}
+.shop-refresh b{color:var(--accent)}
+
+/* ===== 忍具合成页 ===== */
+.equip-tabs{display:flex;gap:4px;padding:6px 12px;justify-content:center}
+.equip-tab{padding:4px 14px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--dim);transition:all .12s}
+.equip-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(79,195,247,.08)}
+.equip-cats{display:flex;gap:4px;padding:4px 12px;justify-content:center}
+.equip-cat{padding:3px 10px;border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;
+  border:1px solid var(--border);background:var(--card);color:var(--dim)}
+.equip-cat.active{border-color:var(--gold);color:var(--gold);background:rgba(255,213,79,.08)}
+.equip-preview{margin:6px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:10px;text-align:center;min-height:60px}
+.equip-preview-title{font-size:10px;color:var(--dim);margin-bottom:6px}
+.equip-preview-arrow{font-size:16px;color:var(--accent);margin:0 6px;font-weight:900}
+.equip-preview-item{display:inline-block;vertical-align:middle;text-align:center}
+.equip-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px 12px}
+.equip-cell{width:100%;aspect-ratio:1;background:var(--card);border:1px solid var(--border);border-radius:6px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:8px;position:relative}
+.equip-cell:active{transform:scale(.94)}
+.equip-cell .eq-icon{font-size:18px}
+.equip-cell .eq-star{color:var(--gold);font-size:8px;font-weight:900}
+.equip-cell .eq-count{position:absolute;bottom:1px;right:2px;font-size:7px;color:var(--dim)}
+.equip-cell.empty-cell{opacity:.3;cursor:default}
+.equip-cell.selected{border-color:var(--accent);box-shadow:0 0 6px rgba(79,195,247,.3)}
+.equip-actions{padding:8px 12px;display:flex;gap:8px}
+.eq-quality-1{border-color:#4a4a4a}.eq-quality-2{border-color:#4caf50}
+.eq-quality-3{border-color:#2196f3}.eq-quality-4{border-color:#9c27b0}.eq-quality-5{border-color:#ffd54f}
+
+/* ===== 阵容页 ===== */
+.team-slots{display:flex;flex-direction:column;gap:4px;padding:8px 12px}
+.team-row-label{font-size:10px;color:var(--dim);text-align:center;padding:2px 0;letter-spacing:2px;font-weight:700;margin:4px 12px 0}
+.team-row-label.front{color:var(--tank)}
+.team-row-label.mid{color:var(--warrior)}
+.team-row-label.back{color:var(--mage)}
+.team-row{display:flex;gap:4px;justify-content:center}
+.team-slot{width:88px;height:118px;border:1.5px dashed var(--border);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:all .12s}
+.team-slot:active{transform:scale(.95)}
+.team-slot.filled{border-style:solid}
+.team-slot .plus{font-size:22px;color:var(--dim)}
+.team-slot .pos-label{position:absolute;bottom:2px;font-size:7px;color:var(--dim)}
+.bench-area{padding:6px 12px}
+.bench-title{font-size:11px;color:var(--dim);margin-bottom:6px}
+.bench-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-start}
+
+/* ===== 弹窗 ===== */
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);
+  display:none;z-index:200;justify-content:center;align-items:center;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.modal.show{display:flex}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:20px;width:88%;max-width:340px;max-height:80vh;overflow-y:auto}
+.det-top{text-align:center;margin-bottom:12px}
+.det-av{width:72px;height:72px;border-radius:50%;margin:0 auto 8px;position:relative;overflow:hidden}
+.det-name{font-size:17px;font-weight:900}
+.det-stars{margin:4px 0}
+.det-tags{display:flex;gap:6px;justify-content:center;margin:4px 0;font-size:10px}
+.det-tag{padding:2px 8px;border-radius:4px;border:1px solid var(--border)}
+.det-attrs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.det-attr{background:rgba(255,255,255,.02);border-radius:8px;padding:8px;text-align:center}
+.det-attr-label{font-size:9px;color:var(--dim)}
+.det-attr-val{font-size:18px;font-weight:900;margin-top:2px}
+.det-skill{background:rgba(255,213,79,.05);border:1px solid rgba(255,213,79,.15);border-radius:8px;padding:10px;margin:8px 0}
+.det-skill-name{font-size:13px;font-weight:900;color:#ffd54f;margin-bottom:4px}
+.det-skill-desc{font-size:10px;color:var(--dim);line-height:1.4}
+.det-action{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.det-action .btn{flex:1;text-align:center;min-width:60px}
+
+.hero-select-title{font-size:13px;font-weight:900;margin-bottom:8px;text-align:center;letter-spacing:1px}
+.hero-select-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:50vh;overflow-y:auto;padding:4px 0}
+.hero-select-empty{text-align:center;color:var(--dim);font-size:12px;padding:20px}
+
+/* ===== Toast ===== */
+.toast{position:fixed;top:calc(56px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--card);
+  border:1px solid var(--accent);border-radius:8px;padding:6px 14px;font-size:12px;
+  z-index:300;animation:toastIn .25s ease-out;pointer-events:none;white-space:nowrap}
+@keyframes toastIn{0%{opacity:0;transform:translateX(-50%) translateY(-8px)}100%{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+.shake{animation:shake .25s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+::-webkit-scrollbar{width:2px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.empty{text-align:center;color:var(--dim);padding:32px 16px;font-size:13px}
+
+/* ===== 布阵九宫格 ===== */
+.formation-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg);display:none;z-index:150;flex-direction:column;overflow:hidden}
+.formation-overlay.show{display:flex}
+.formation-header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+.formation-title{font-size:16px;font-weight:900;letter-spacing:2px}
+.formation-filters{display:flex;gap:6px;padding:6px 12px;justify-content:center;align-items:center}
+.formation-filter{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;border:2px solid var(--border);background:var(--card);transition:all .12s}
+.formation-filter.active{border-color:var(--accent);box-shadow:0 0 8px rgba(79,195,247,.3)}
+.fm-hero-area{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 8px;position:relative;min-height:0}
+.fm-hero-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:4px 2px;justify-items:center}
+.fm-hero-card{width:100%;max-width:76px;position:relative;cursor:pointer;transition:all .12s}
+.fm-hero-card:active{transform:scale(.95)}
+.fm-hero-card .card{width:100%;height:auto}
+.fm-hero-deployed{position:absolute;bottom:4px;right:2px;background:rgba(79,195,247,.9);color:#fff;font-size:8px;font-weight:900;padding:1px 3px;border-radius:3px;letter-spacing:.5px;z-index:2;line-height:1.2}
+.fm-hero-card .fm-hero-deployed{bottom:24px;right:4px}
+.formation-grid-area{display:flex;align-items:center;justify-content:center;padding:4px 0;gap:8px}
+.fm-buff-sidebar{display:flex;flex-direction:column;gap:6px;align-items:center;min-width:46px}
+.fm-buff-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;position:relative;transition:all .3s}
+.fm-buff-icon.breathing{animation:buffBreath 2.5s ease-in-out infinite}
+@keyframes buffBreath{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.18);opacity:1}}
+.fm-buff-icon .buff-label{position:absolute;bottom:-14px;font-size:7px;font-weight:900;white-space:nowrap;text-align:center}
+.formation-grid{display:flex;flex-direction:row;gap:6px;padding:8px 16px;align-items:flex-start}
+.formation-col{display:flex;flex-direction:column;gap:6px;align-items:center}
+.formation-col-label{font-size:12px;color:var(--dim);font-weight:700;padding:2px 0 4px}
+.formation-cell{width:72px;height:72px;border:2px dashed var(--border);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:all .12s;background:rgba(255,255,255,.02)}
+.formation-cell:active{transform:scale(.95)}
+.formation-cell.filled{border-style:solid;background:var(--card)}
+.formation-cell .plus{font-size:22px;color:var(--dim)}
+.formation-cell .cell-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;position:relative}
+.formation-cell .cell-avatar .av-body{position:absolute;bottom:0;left:15%;width:70%;height:50%;border-radius:4px}
+.formation-cell .cell-avatar .av-head{position:absolute;top:5%;left:22%;width:56%;height:40%;border-radius:50% 50% 44% 44%}
+.formation-cell .cell-name{font-size:8px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78px}
+.formation-cell .cell-star{font-size:7px;color:#ffd54f}
+.formation-cell .cell-remove{position:absolute;top:1px;right:1px;font-size:14px;color:#f44336;cursor:pointer;width:18px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(244,67,54,.15);font-weight:900}
+.formation-cell .cell-remove:active{background:rgba(244,67,54,.4)}
+.formation-halo{padding:8px 10px;border-top:1px solid var(--border);overflow-x:auto;-webkit-overflow-scrolling:touch;display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;justify-content:center}
+.halo-tag{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:14px;font-size:10px;font-weight:700;white-space:nowrap;border:1.5px solid var(--border);background:var(--card);opacity:.45;transition:all .2s}
+.halo-tag.active{opacity:1;box-shadow:0 0 10px rgba(79,195,247,.25)}
+.halo-tag .halo-icon{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0}
+.halo-tag .halo-name{color:var(--text);font-size:11px}
+.halo-tag .halo-count{color:var(--dim);font-size:9px}
+.halo-tag .halo-buff{color:var(--gold);font-size:9px;margin-left:2px}
+/* 战斗页buff图标栏 */
+.battle-halos{display:flex;gap:8px;padding:6px 12px;justify-content:center;flex-wrap:wrap;flex-shrink:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent);min-height:28px}
+.bh-tag{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:14px;font-size:10px;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);animation:bhBreath 2.8s ease-in-out infinite}
+.bh-tag .bh-icon{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.bh-tag .bh-name{color:var(--text)}
+.bh-tag .bh-buff{color:var(--gold);font-size:9px}
+@keyframes bhBreath{0%,100%{opacity:.85;filter:brightness(1)}50%{opacity:1;filter:brightness(1.3)}}
+/* 战斗单位buff小标记 */
+.b-unit-halo{position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;z-index:2;animation:unitHaloBreath 2.5s ease-in-out infinite}
+@keyframes unitHaloBreath{0%,100%{opacity:.7;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
+.formation-bottom{display:flex;gap:8px;padding:10px 16px;justify-content:center;align-items:center;border-top:1px solid var(--border)}
+.formation-power{font-size:13px;color:var(--gold);font-weight:900;margin-left:6px}
+
+/* ===== 竞技场 ===== */
+.arena-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg);display:none;z-index:150;flex-direction:column;overflow:hidden}
+.arena-overlay.show{display:flex}
+.arena-header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}
+.arena-title{font-size:16px;font-weight:900;letter-spacing:2px}
+.arena-info{display:flex;justify-content:center;gap:16px;padding:8px 12px;font-size:12px;background:rgba(0,0,0,.2);border-bottom:1px solid var(--border)}
+.arena-info b{color:var(--gold)}
+.arena-list{flex:1;overflow-y:auto;padding:8px 12px;-webkit-overflow-scrolling:touch}
+.arena-challenger{display:flex;align-items:center;gap:8px;padding:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+.arena-challenger .rank{font-size:22px;font-weight:900;color:var(--gold);width:40px;text-align:center;flex-shrink:0}
+.arena-challenger .info{flex:1;min-width:0}
+.arena-challenger .name{font-size:13px;font-weight:700}
+.arena-challenger .power{font-size:10px;color:var(--dim)}
+.arena-challenger .reward{font-size:9px;color:#ce93d8}
+.arena-bottom{padding:8px 12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:11px}
+
+
+/* ===== 忍者背包网格 ===== */
+.ninja-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 12px;justify-items:center}
+.ninja-grid-item{width:100%;max-width:100px}
+.ninja-count{font-size:9px;color:var(--dim);text-align:center;margin-top:-4px}
+
+/* ===== 战斗间距 ===== */
+.battle-center-gap{width:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;position:relative}
+.battle-center-vs{font-size:14px;font-weight:900;color:var(--accent);opacity:.2;letter-spacing:1px}
+.battle-half.ally-side{justify-content:flex-end;padding-right:0}
+.battle-half.enemy-side{justify-content:flex-start;padding-left:0}
+.b-unit{position:relative}
+
+/* ===== 冲锋动画 ===== */
+.b-unit.charge-move{z-index:10;transition:none}
+.b-unit.charge-flash{animation:chargeFlash .2s ease-out}
+@keyframes chargeFlash{0%{filter:brightness(1)}50%{filter:brightness(2);box-shadow:0 0 12px 3px rgba(255,213,79,.6)}100%{filter:brightness(1)}}
+</style>
+</head>
+<body>
+<div class="game-frame">
+
+<!-- 全局顶栏(战斗页除外) -->
+<div class="topbar" id="global-topbar">
+  <div class="topbar-avatar">👹</div>
+  <div class="topbar-info">
+    <div class="topbar-name" id="tb-name">忍者</div>
+    <div class="topbar-power">⚔️ <span id="tb-power">0</span></div>
+  </div>
+  <div class="topbar-res">
+    <span>💰<b id="tb-silver">0</b><span class="res-add">+</span></span>
+    <span>🪙<b id="tb-gold">0</b><span class="res-add">+</span></span>
+  </div>
+</div>
+
+<!-- 木叶(主城) -->
+<div id="s-konoha" class="screen">
+  <div class="scroll flex1" style="position:relative">
+    <div class="konoha-bg"></div>
+    <div style="position:relative;z-index:1">
+      <div style="text-align:center;padding:12px 0 8px">
+        <div style="font-size:20px;font-weight:900;letter-spacing:3px;color:var(--accent)">⛩️ 木叶村</div>
+        <div style="font-size:10px;color:var(--dim);margin-top:2px">忍者们的家园</div>
+      </div>
+      <div class="konoha-buildings">
+        <div class="konoha-building" onclick="go('summon')">
+          <div class="konoha-building-icon">⛩️</div>
+          <div class="konoha-building-name">召唤</div>
+          <div class="konoha-building-desc">招募忍者伙伴</div>
+        </div>
+        <div class="konoha-building" onclick="go('shop')">
+          <div class="konoha-building-icon">🏪</div>
+          <div class="konoha-building-name">商店</div>
+          <div class="konoha-building-desc">购买道具装备</div>
+        </div>
+        <div class="konoha-building" onclick="go('equip')">
+          <div class="konoha-building-icon">⚒️</div>
+          <div class="konoha-building-name">忍具合成</div>
+          <div class="konoha-building-desc">打造强力装备</div>
+        </div>
+        <div class="konoha-building" onclick="toast('即将开放')">
+          <div class="konoha-building-icon">🧩</div>
+          <div class="konoha-building-name">碎片合成</div>
+          <div class="konoha-building-desc">即将开放</div>
+        </div>
+        <div class="konoha-building" onclick="openArena()">
+          <div class="konoha-building-icon">🗼</div>
+          <div class="konoha-building-name">推塔</div>
+          <div class="konoha-building-desc">即将开放</div>
+        </div>
+        <div class="konoha-building" onclick="go('recycle')">
+          <div class="konoha-building-icon">♻️</div>
+          <div class="konoha-building-name">回收</div>
+          <div class="konoha-building-desc">回收换金条</div>
+        </div>
+      </div>
+      <div style="padding:8px 16px;font-size:10px;color:var(--dim);text-align:center;line-height:1.6">
+        ⚡体力 <b id="k-sta" style="color:var(--accent)">0</b> &nbsp; 📖经验 <b id="k-exp" style="color:var(--text)">0</b> &nbsp; 💊进阶丹 <b id="k-pill" style="color:var(--text)">0</b>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 忍者 -->
+<div id="s-ninja" class="screen">
+  <div style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
+    <div style="font-size:14px;font-weight:900;letter-spacing:1px">🐱‍👤 忍者</div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <span style="font-size:10px;color:var(--dim)">战力 <b id="ninja-power" style="color:var(--gold)">0</b></span>
+      <button class="btn btn-sm btn-accent" onclick="openFormation()">布阵</button>
+    </div>
+  </div>
+  <div class="scroll flex1">
+    <div class="ninja-grid" id="ninja-grid"></div>
+  </div>
+</div>
+
+<!-- 背包 -->
+<div id="s-bag" class="screen">
+  <div style="padding:8px 12px;font-size:14px;font-weight:900;letter-spacing:1px">🎒 背包</div>
+  <div class="scroll flex1" style="padding:8px 12px">
+    <div style="font-size:10px;color:var(--dim);margin-bottom:6px">装备与道具</div>
+    <div id="bag-grid" class="equip-grid" style="grid-template-columns:repeat(5,1fr)"></div>
+    <div style="margin-top:12px;font-size:10px;color:var(--dim)">消耗品</div>
+    <div id="bag-items" style="margin-top:4px"></div>
+  </div>
+</div>
+
+<!-- 修行(核心!) -->
+<div id="s-training" class="screen">
+  <div class="scroll flex1">
+    <div class="train-scene" id="train-scene">
+      <div class="train-bg"></div>
+      <div class="train-ground"></div>
+      <div class="train-ground-deco" id="train-deco"></div>
+      <div id="train-heroes"></div>
+    </div>
+    <div class="train-chapter" id="r-chapter">第1章 · 极北寒地</div>
+    <div class="train-income-bar">
+      <div>关卡 <b id="r-stage">1</b></div>
+      <div>挂机收益</div>
+    </div>
+    <div class="train-income-detail">
+      <span>📖经验+<b id="r-exp-rate">2</b>/s</span>
+      <span>💰银币+<b id="r-silver-rate">5</b>/s</span>
+      <span>💊丹+<b id="r-pill-rate">0</b>/10s</span>
+    </div>
+    <div class="train-drops">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="train-drops-title">🎁 掉落奖励</div>
+        <div style="font-size:9px;color:var(--accent);cursor:pointer" onclick="showDropDetail()">掉落详情</div>
+      </div>
+      <div class="train-drops-scroll" id="train-drops"></div>
+    </div>
+    <div class="train-btns">
+      <div class="train-btn train-btn-fast" id="fast-train-btn" onclick="fastTrain()">
+        <span class="train-btn-icon">⚡</span>快速修炼
+      </div>
+      <div class="train-btn train-btn-boss" onclick="challengeBoss()">
+        <span class="train-btn-icon">👹</span>挑战BOSS
+      </div>
+      <div class="train-btn train-btn-str" onclick="go('ninja')">
+        <span class="train-btn-icon">💪</span>我要变强
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 历练(锁定) -->
+<div id="s-trial" class="screen">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+    <div style="font-size:40px">🏛️</div>
+    <div style="font-size:16px;font-weight:900;color:var(--dim)">历练</div>
+    <div style="font-size:12px;color:var(--dim)">即将开放</div>
+  </div>
+</div>
+
+<!-- 组织(锁定) -->
+<div id="s-guild" class="screen">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+    <div style="font-size:40px">👥</div>
+    <div style="font-size:16px;font-weight:900;color:var(--dim)">组织</div>
+    <div style="font-size:12px;color:var(--dim)">即将开放</div>
+  </div>
+</div>
+
+<!-- 尾兽(锁定) -->
+<div id="s-beast" class="screen">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+    <div style="font-size:40px">🐾</div>
+    <div style="font-size:16px;font-weight:900;color:var(--dim)">尾兽</div>
+    <div style="font-size:12px;color:var(--dim)">即将开放</div>
+  </div>
+</div>
+
+<!-- 召唤 -->
+<div id="s-summon" class="screen">
+  <div style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;align-items:center;gap:6px"><button class="btn btn-sm" onclick="go('konoha')">← 返回</button><div style="font-size:14px;font-weight:900">⛩️ 召唤</div></div>
+    <div class="topbar-res"><span>🪙<b id="sm-gold">0</b></span></div>
+  </div>
+  <div class="scroll flex1">
+    <div class="summon-area">
+      <div class="summon-title">忍者召唤阵</div>
+      <div class="summon-pity">✨ 9次内必得5星英雄</div>
+    </div>
+    <div class="summon-pool-card" id="summon-pool">
+      <div style="font-size:13px;font-weight:900" id="summon-pool-name">常驻召唤池</div>
+      <div class="summon-rate">★5 3% · ★4 12% · ★3 35% · ★1-2 50%</div>
+      <div class="summon-featured" id="summon-feat"></div>
+      <div class="summon-btns">
+        <button class="btn btn-accent" onclick="doSummon(1)">单抽 🪙220</button>
+        <button class="btn btn-fire" onclick="doSummon(10)">十连 🪙2000</button>
+      </div>
+    </div>
+    <div class="summon-pools" id="summon-pools"></div>
+    <div class="summon-free-cd" id="summon-cd"></div>
+    <div style="padding:8px 12px">
+      <div style="font-size:10px;font-weight:700;margin-bottom:3px;color:var(--dim)">召唤记录</div>
+      <div id="summon-log" style="font-size:9px;color:var(--dim);line-height:1.6"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 商店 -->
+<div id="s-shop" class="screen">
+  <div class="shop-header">
+    <div style="display:flex;align-items:center;gap:6px"><button class="btn btn-sm" onclick="go('konoha')">← 返回</button><div style="font-size:14px;font-weight:900">🏪 商店</div></div>
+    <div class="topbar-res">
+      <span>💰<b id="sh-silver">0</b></span>
+      <span>🪙<b id="sh-gold">0</b></span>
+    </div>
+  </div>
+  <div class="scroll flex1">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 12px">
+      <div class="shop-refresh">今日刷新: <b id="sh-refresh">5</b>/5</div>
+      <button class="btn btn-sm btn-accent" onclick="refreshShop()">🔄 刷新</button>
+    </div>
+    <div class="shop-shelves" id="shop-list"></div>
+  </div>
+</div>
+
+<!-- 忍具合成 -->
+<div id="s-equip" class="screen">
+  <div style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;align-items:center;gap:6px"><button class="btn btn-sm" onclick="go('konoha')">← 返回</button><div style="font-size:14px;font-weight:900">⚒️ 忍具合成</div></div>
+  </div>
+  <div class="scroll flex1">
+    <div class="equip-tabs" id="equip-tabs">
+      <div class="equip-tab active" onclick="switchEquipTab('equip')">忍具合成</div>
+      <div class="equip-tab" onclick="switchEquipTab('gem')">勾玉合成</div>
+    </div>
+    <div class="equip-cats" id="equip-cats">
+      <div class="equip-cat active" data-type="weapon" onclick="switchEquipCat('weapon')">⚔️武器</div>
+      <div class="equip-cat" data-type="armor" onclick="switchEquipCat('armor')">👘衣服</div>
+      <div class="equip-cat" data-type="helmet" onclick="switchEquipCat('helmet')">⛑头盔</div>
+      <div class="equip-cat" data-type="boots" onclick="switchEquipCat('boots')">👢鞋子</div>
+    </div>
+    <div class="equip-preview" id="equip-preview">
+      <div class="equip-preview-title">合成预览: 3个同星低阶 → 1个高一阶</div>
+      <div id="equip-preview-content" style="margin-top:4px;font-size:12px;color:var(--dim)">选择装备进行合成</div>
+    </div>
+    <div class="equip-grid" id="equip-grid"></div>
+    <div class="equip-actions">
+      <button class="btn btn-sm btn-accent flex1" onclick="doEquipMerge()">⚡ 合成</button>
+      <button class="btn btn-sm btn-gold flex1" onclick="doEquipMergeAll()">✨ 一键合成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 战斗 -->
+<div id="s-battle" class="screen">
+  <div style="height:44px;background:#0c0c18;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 10px;gap:8px">
+    <div style="font-size:13px;font-weight:900;flex:1" id="bt-title">⚔️ 战斗</div>
+    <div class="battle-round" id="bt-round">回合 0</div>
+  </div>
+  <div class="battle-halos" id="bt-halos"></div>
+  <div class="battle-field-lr" id="bt-field">
+    <div class="battle-half ally-side" id="bt-ally"></div>
+    <div class="battle-center-gap"><span class="battle-center-vs">VS</span></div>
+    <div class="battle-half enemy-side" id="bt-enemy"></div>
+  </div>
+  <div class="battle-bottom">
+    <div class="battle-vs-info"><span id="bt-ally-name">我方</span> VS <span id="bt-enemy-name">敌方</span></div>
+    <div class="battle-round" id="bt-round2">第0/15回合</div>
+  </div>
+  <div class="battle-log" id="bt-log"></div>
+  <div class="battle-bar">
+    <button class="btn btn-sm btn-accent" onclick="toggleSpeed()" id="bt-spd-btn">⏩ 加速</button>
+    <button class="btn btn-sm" onclick="skipBattle()">⏭ 跳过</button>
+  </div>
+</div>
+
+<!-- 回收(从主城进入) -->
+<div id="s-recycle" class="screen">
+  <div style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;align-items:center;gap:6px"><button class="btn btn-sm" onclick="go('konoha')">← 返回</button><div style="font-size:14px;font-weight:900">♻️ 回收</div></div>
+    <span style="font-size:10px;color:var(--dim)">回收返还全部升级/进阶消耗</span>
+  </div>
+  <div class="scroll flex1">
+    <div class="ninja-grid" id="recycle-grid"></div>
+  </div>
+</div>
+
+
+<!-- 布阵(九宫格) -->
+<div class="formation-overlay" id="formation-ov">
+  <div class="formation-header">
+    <div class="formation-title">⚔️ 忍者出战</div>
+    <button class="btn btn-sm" onclick="closeFormation()">✕ 关闭</button>
+  </div>
+  <div class="formation-filters" id="fm-filters"></div>
+  <div class="fm-hero-area" id="fm-hero-area">
+    <div class="fm-hero-grid" id="fm-hero-grid"></div>
+  </div>
+  <div class="formation-grid-area">
+    <div class="fm-buff-sidebar" id="fm-buff-sidebar"></div>
+    <div class="formation-grid" id="fm-grid"></div>
+  </div>
+  <div class="formation-halo" id="fm-halo"></div>
+  <div class="formation-bottom" id="fm-bottom">
+    <button class="btn btn-accent" onclick="smartFormation()">🧠 智能上阵</button>
+    <button class="btn btn-fire" id="fm-confirm-btn" onclick="confirmFormation()">💾 保存布阵</button>
+    <span class="formation-power">⚔️<span id="fm-power">0</span></span>
+  </div>
+</div>
+
+<!-- 竞技场 -->
+<div class="arena-overlay" id="arena-ov">
+  <div class="arena-header">
+    <div class="arena-title">🗼 竞技场</div>
+    <button class="btn btn-sm" onclick="closeArena()">✕ 返回</button>
+  </div>
+  <div class="arena-info" id="arena-info"></div>
+  <div class="arena-list" id="arena-list"></div>
+  <div class="arena-bottom" id="arena-bottom"></div>
+</div>
+
+</div><!-- /game-frame -->
+
+<!-- 召唤结果 -->
+<div class="summon-overlay" id="summon-ov" onclick="closeSummonOv()">
+  <div style="font-size:14px;font-weight:900;color:var(--accent);letter-spacing:2px">召唤结果</div>
+  <div class="summon-cards-wrap" id="summon-cards"></div>
+  <div style="font-size:10px;color:var(--dim)">点击关闭</div>
+</div>
+
+<!-- 英雄详情 -->
+<div class="modal" id="hero-modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="hero-det"></div>
+</div>
+
+<!-- 英雄选择/回收确认 -->
+<div class="modal" id="select-modal" onclick="if(event.target===this)closeSelect()">
+  <div class="modal-box" id="select-box"></div>
+</div>
+
+<!-- 战斗结算 -->
+<div class="result-overlay" id="result-ov">
+  <div class="result-box" id="result-box"></div>
+</div>
+
+<!-- 离线收益弹窗 -->
+<div class="modal" id="offline-modal" onclick="if(event.target===this)closeOffline()">
+  <div class="modal-box" id="offline-box"></div>
+</div>
+
+<!-- 掉落详情弹窗 -->
+<div class="modal" id="drop-modal" onclick="if(event.target===this)closeDropDetail()">
+  <div class="modal-box" id="drop-box"></div>
+</div>
+<script>
+// ===== 全局颜色表 =====
+var FCOLOR={水:'#42a5f5',火:'#ff8a65',风:'#81c784',光:'#fff176',暗:'#ce93d8'};
+// 阵容光环数据(来源: combat_halo_data.xml, 完整tier含6人上限)
+var HALO_DATA=[
+  {faction:'水',name:'深蓝之力',minCount:2,tiers:[
+    {count:2,buffs:{hp_max_per:70,atk_per:50},desc:'HP+7% ATK+5%'},
+    {count:3,buffs:{hp_max_per:110,atk_per:80},desc:'HP+11% ATK+8%'},
+    {count:4,buffs:{hp_max_per:160,atk_per:120},desc:'HP+16% ATK+12%'},
+    {count:5,buffs:{hp_max_per:220,atk_per:160,hit_magic:30},desc:'HP+22% ATK+16% 命中+30'},
+    {count:6,buffs:{hp_max_per:280,atk_per:200,hit_magic:50},desc:'HP+28% ATK+20% 命中+50'}]},
+  {faction:'火',name:'永燃之力',minCount:2,tiers:[
+    {count:2,buffs:{hp_max_per:70,atk_per:50},desc:'HP+7% ATK+5%'},
+    {count:3,buffs:{hp_max_per:110,atk_per:80},desc:'HP+11% ATK+8%'},
+    {count:4,buffs:{hp_max_per:160,atk_per:120},desc:'HP+16% ATK+12%'},
+    {count:5,buffs:{hp_max_per:220,atk_per:160,crit_rate:30},desc:'HP+22% ATK+16% 暴击+30'},
+    {count:6,buffs:{hp_max_per:280,atk_per:200,crit_rate:50},desc:'HP+28% ATK+20% 暴击+50'}]},
+  {faction:'风',name:'苍翠之力',minCount:2,tiers:[
+    {count:2,buffs:{hp_max_per:70,atk_per:50},desc:'HP+7% ATK+5%'},
+    {count:3,buffs:{hp_max_per:110,atk_per:80},desc:'HP+11% ATK+8%'},
+    {count:4,buffs:{hp_max_per:160,atk_per:120},desc:'HP+16% ATK+12%'},
+    {count:5,buffs:{hp_max_per:220,atk_per:160,dodge_rate:30},desc:'HP+22% ATK+16% 闪避+30'},
+    {count:6,buffs:{hp_max_per:280,atk_per:200,dodge_rate:50},desc:'HP+28% ATK+20% 闪避+50'}]},
+  {faction:'光',name:'辉光之力',minCount:2,tiers:[
+    {count:2,buffs:{hp_max_per:100,atk_per:70},desc:'HP+10% ATK+7%'},
+    {count:3,buffs:{hp_max_per:150,atk_per:110},desc:'HP+15% ATK+11%'},
+    {count:4,buffs:{hp_max_per:220,atk_per:150},desc:'HP+22% ATK+15%'},
+    {count:5,buffs:{hp_max_per:300,atk_per:200,res:30},desc:'HP+30% ATK+20% 韧性+30'},
+    {count:6,buffs:{hp_max_per:380,atk_per:250,res:50},desc:'HP+38% ATK+25% 韧性+50'}]},
+  {faction:'暗',name:'深黯之力',minCount:2,tiers:[
+    {count:2,buffs:{hp_max_per:100,atk_per:70},desc:'HP+10% ATK+7%'},
+    {count:3,buffs:{hp_max_per:150,atk_per:110},desc:'HP+15% ATK+11%'},
+    {count:4,buffs:{hp_max_per:220,atk_per:150},desc:'HP+22% ATK+15%'},
+    {count:5,buffs:{hp_max_per:300,atk_per:200,dam:30},desc:'HP+30% ATK+20% 伤害+30'},
+    {count:6,buffs:{hp_max_per:380,atk_per:250,dam:50},desc:'HP+38% ATK+25% 伤害+50'}]}
+];
+var HALO_RAINBOW={name:'融合之力',desc:'5系各1: HP+17% ATK+12%',buffs:{hp_max_per:170,atk_per:120}};
+// 增强融合光环(某系2+其余各1, 来源: combat_halo_data.xml rows 29-34)
+var HALO_ENHANCED_FUSIONS=[
+  {faction:'水',name:'深蓝融合',requires:{水:2,火:1,风:1,光:1,暗:1},buffs:{hp_max_per:220,atk_per:160,hit_magic:20},desc:'2水+其余各1: HP+22% ATK+16% 命中+20'},
+  {faction:'火',name:'永燃融合',requires:{水:1,火:2,风:1,光:1,暗:1},buffs:{hp_max_per:220,atk_per:160,crit_rate:20},desc:'2火+其余各1: HP+22% ATK+16% 暴击+20'},
+  {faction:'风',name:'苍翠融合',requires:{水:1,火:1,风:2,光:1,暗:1},buffs:{hp_max_per:220,atk_per:160,dodge_rate:20},desc:'2风+其余各1: HP+22% ATK+16% 闪避+20'},
+  {faction:'光',name:'辉光融合',requires:{水:1,火:1,风:1,光:2,暗:1},buffs:{hp_max_per:220,atk_per:160,res:20},desc:'2光+其余各1: HP+22% ATK+16% 韧性+20'},
+  {faction:'暗',name:'深黯融合',requires:{水:1,火:1,风:1,光:1,暗:2},buffs:{hp_max_per:220,atk_per:160,dam:20},desc:'2暗+其余各1: HP+22% ATK+16% 伤害+20'}
+];
+var HALO_FACTION_ORDER=['水','火','风','光','暗'];
+var SCOLOR={1:'#9e9e9e',2:'#4caf50',3:'#42a5f5',4:'#ab47bc',5:'#ffd54f'};
+// ===== 技能模板生成器(3排目标) =====
+function genSkill(job, star) {
+  var mult, type, target, name, desc, extra = '', charge = false;
+  if (job === '法') {
+    mult = (0.6 + star * 0.1).toFixed(1);
+    type = 'aoe'; target = 'enemy_all'; charge = false;
+    name = '🔥 忍术·全体';
+    desc = '对敌方全体造成' + mult + '倍攻击力伤害';
+    if (star >= 3) extra = '• 附加灼烧(每回合5%最大HP,持续2回合)';
+  } else if (job === '物') {
+    mult = (1.0 + star * 0.15).toFixed(1);
+    type = 'row';
+    target = star >= 5 ? 'enemy_back' : 'enemy_mid';
+    charge = true;
+    name = '⚔️ 体术·横排';
+    desc = '对敌方' + (star >= 5 ? '后排' : '中排') + '造成' + mult + '倍攻击力伤害';
+  } else if (job === '肉') {
+    mult = (1.2 + star * 0.1).toFixed(1);
+    type = 'single'; target = 'enemy_front_one'; charge = true;
+    name = '🛡️ 盾击';
+    desc = '对敌方前排单体造成' + mult + '倍攻击力伤害, 并获得护盾(吸收' + (0.5 + star * 0.05).toFixed(2) + '倍攻击力伤害)';
+  } else {
+    mult = (0.8 + star * 0.1).toFixed(1);
+    if (star >= 5) {
+      type = 'heal'; target = 'ally_all'; charge = false;
+      name = '💚 忍术·群体治疗'; desc = '治疗己方全体' + mult + '倍攻击力HP';
+    } else if (star >= 4) {
+      type = 'heal'; target = 'ally_wounded'; charge = false;
+      name = '💚 忍疗·强化'; desc = '治疗己方血量最低单位' + mult + '倍攻击力HP, 并提升10%攻击力1回合';
+    } else {
+      type = 'heal'; target = 'ally_wounded'; charge = false;
+      name = '💚 忍疗'; desc = '治疗己方血量最低单位' + mult + '倍攻击力HP';
+    }
+  }
+  return { name:name, type:type, target:target, mult:parseFloat(mult), desc:desc+(extra?'\n'+extra:''), charge:charge };
+}
+
+function genRageSkill(job, star) {
+  var mult, type, target, name, desc, charge = false;
+  if (job === '法') {
+    mult = (0.9 + star * 0.15).toFixed(1); type = 'aoe'; target = 'enemy_all'; charge = false;
+    name = '💥 奥义·毁灭';
+    desc = '对敌方全体造成' + mult + '倍攻击力伤害，附加灼烧(每回合5%最大HP,持续2回合)';
+  } else if (job === '物') {
+    mult = (1.5 + star * 0.2).toFixed(1); type = 'row'; target = star >= 5 ? 'enemy_back' : 'enemy_mid';
+    charge = true;
+    name = '💥 奥义·连斩';
+    desc = '对敌方' + (star >= 5 ? '后排' : '中排') + '造成' + mult + '倍攻击力伤害';
+  } else if (job === '肉') {
+    mult = (1.8 + star * 0.15).toFixed(1); type = 'single'; target = 'enemy_front_one'; charge = true;
+    name = '💥 奥义·铁壁';
+    desc = '对敌方前排单体造成' + mult + '倍攻击力伤害, 并获得大护盾(吸收' + (1.0 + star * 0.1).toFixed(1) + '倍攻击力伤害)';
+  } else {
+    mult = (1.2 + star * 0.15).toFixed(1); type = 'heal'; target = 'ally_all'; charge = false;
+    name = '💥 奥义·复苏';
+    desc = '治疗己方全体' + mult + '倍攻击力HP，并提升15%攻击力1回合';
+  }
+  return { name:name, type:type, target:target, mult:parseFloat(mult), desc:desc, isRage:true, charge:charge };
+}
+// ===== 英雄数据 =====
+const HEROES=[
+{id:"10101",name:"雨村忍者",job:"法",pos:"前排",faction:"水",star:1,hp:165,atk:33,def:14,spd:33},
+{id:"10201",name:"多由也",job:"法",pos:"后排",faction:"水",star:2,hp:225,atk:45,def:19,spd:45},
+{id:"10202",name:"铁之国武士",job:"物",pos:"中排",faction:"水",star:2,hp:230,atk:46,def:19,spd:45},
+{id:"10301",name:"栗霰串丸",job:"法",pos:"后排",faction:"水",star:3,hp:285,atk:57,def:23,spd:58},
+{id:"10302",name:"林檎雨由利",job:"法",pos:"后排",faction:"水",star:3,hp:285,atk:57,def:23,spd:58},
+{id:"10303",name:"通草野饵人",job:"肉",pos:"前排",faction:"水",star:3,hp:334,atk:40,def:25,spd:59},
+{id:"10304",name:"无梨甚八",job:"法",pos:"后排",faction:"水",star:3,hp:285,atk:57,def:23,spd:58},
+{id:"10305",name:"河豚鬼",job:"物",pos:"中排",faction:"水",star:3,hp:291,atk:58,def:24,spd:57},
+{id:"10401",name:"日向宁次",job:"肉",pos:"前排",faction:"水",star:4,hp:411,atk:49,def:31,spd:73},
+{id:"10402",name:"少年·日向雏田",job:"辅",pos:"中排",faction:"水",star:4,hp:384,atk:60,def:30,spd:71},
+{id:"10403",name:"白",job:"法",pos:"后排",faction:"水",star:4,hp:350,atk:70,def:29,spd:71},
+{id:"10404",name:"鬼灯满月",job:"法",pos:"后排",faction:"水",star:4,hp:350,atk:70,def:29,spd:71},
+{id:"10405",name:"少年·春野樱",job:"辅",pos:"中排",faction:"水",star:4,hp:384,atk:60,def:30,spd:71},
+{id:"10501",name:"鬼灯幻月",job:"辅",pos:"中排",faction:"水",star:5,hp:548,atk:86,def:43,spd:102},
+{id:"10502",name:"千手扉间",job:"法",pos:"后排",faction:"水",star:5,hp:500,atk:100,def:41,spd:101},
+{id:"10503",name:"枸橘矢仓",job:"法",pos:"后排",faction:"水",star:5,hp:500,atk:100,def:41,spd:101},
+{id:"10504",name:"桃地再不斩",job:"肉",pos:"前排",faction:"水",star:5,hp:587,atk:70,def:44,spd:104},
+{id:"10505",name:"照美冥",job:"物",pos:"中排",faction:"水",star:5,hp:510,atk:102,def:42,spd:100},
+{id:"10506",name:"绝",job:"辅",pos:"中排",faction:"水",star:5,hp:548,atk:86,def:43,spd:102},
+{id:"10507",name:"山椒鱼半藏",job:"法",pos:"后排",faction:"水",star:5,hp:500,atk:100,def:41,spd:101},
+{id:"10508",name:"鬼灯水月",job:"法",pos:"后排",faction:"水",star:5,hp:500,atk:100,def:41,spd:101},
+{id:"10509",name:"大和",job:"肉",pos:"前排",faction:"水",star:5,hp:587,atk:70,def:44,spd:104},
+{id:"10510",name:"千手柱间",job:"法",pos:"后排",faction:"水",star:5,hp:500,atk:100,def:41,spd:103},
+{id:"10511",name:"春野樱",job:"辅",pos:"中排",faction:"水",star:5,hp:548,atk:86,def:43,spd:107},
+{id:"10512",name:"干柿鬼鲛",job:"物",pos:"中排",faction:"水",star:5,hp:510,atk:100,def:41,spd:100},
+{id:"10515",name:"鲛肌·鬼鲛",job:"辅",pos:"中排",faction:"水",star:5,hp:581,atk:93,def:44,spd:112},
+{id:"10516",name:"白神·大蛇丸",job:"物",pos:"中排",faction:"水",star:5,hp:510,atk:102,def:42,spd:100},
+{id:"10517",name:"水龙吟·扉间",job:"物",pos:"中排",faction:"水",star:5,hp:510,atk:105,def:42,spd:106},
+{id:"20101",name:"木叶忍者",job:"物",pos:"前排",faction:"火",star:1,hp:165,atk:35,def:13,spd:34},
+{id:"20201",name:"鬼童丸",job:"法",pos:"后排",faction:"火",star:2,hp:221,atk:46,def:18,spd:46},
+{id:"20202",name:"水木老师",job:"辅",pos:"中排",faction:"火",star:2,hp:242,atk:40,def:18,spd:47},
+{id:"20301",name:"御手洗红豆",job:"物",pos:"中排",faction:"火",star:3,hp:285,atk:60,def:23,spd:58},
+{id:"20302",name:"卯月夕颜",job:"肉",pos:"前排",faction:"火",star:3,hp:328,atk:41,def:24,spd:60},
+{id:"20303",name:"左近右近",job:"物",pos:"前排",faction:"火",star:3,hp:328,atk:41,def:24,spd:60},
+{id:"20304",name:"夕日红",job:"法",pos:"后排",faction:"火",star:3,hp:279,atk:59,def:22,spd:59},
+{id:"20305",name:"海野伊鲁卡",job:"法",pos:"后排",faction:"火",star:3,hp:279,atk:59,def:22,spd:59},
+{id:"20401",name:"少年·佐助",job:"物",pos:"中排",faction:"火",star:4,hp:350,atk:74,def:28,spd:71},
+{id:"20402",name:"李洛克",job:"法",pos:"后排",faction:"火",star:4,hp:343,atk:72,def:27,spd:72},
+{id:"20403",name:"少年·卡卡西",job:"肉",pos:"前排",faction:"火",star:4,hp:403,atk:50,def:29,spd:74},
+{id:"20404",name:"少年·秋道丁次",job:"肉",pos:"前排",faction:"火",star:4,hp:403,atk:50,def:29,spd:74},
+{id:"20405",name:"少年·犬冢牙",job:"法",pos:"后排",faction:"火",star:4,hp:343,atk:72,def:27,spd:72},
+{id:"20501",name:"奇拉比",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:102},
+{id:"20502",name:"卡卡西",job:"法",pos:"后排",faction:"火",star:5,hp:490,atk:103,def:39,spd:103},
+{id:"20503",name:"迪达拉",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:102},
+{id:"20504",name:"宇智波鼬",job:"肉",pos:"前排",faction:"火",star:5,hp:575,atk:72,def:42,spd:106},
+{id:"20505",name:"二位由木人",job:"法",pos:"后排",faction:"火",star:5,hp:490,atk:103,def:39,spd:101},
+{id:"20506",name:"蝎",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:102},
+{id:"20507",name:"猿飞日斩",job:"辅",pos:"中排",faction:"火",star:5,hp:527,atk:90,def:40,spd:107},
+{id:"20508",name:"宇智波止水",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:102},
+{id:"20509",name:"面具·带土",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:102},
+{id:"20510",name:"宇智波佐助",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:103},
+{id:"20511",name:"宇智波斑",job:"肉",pos:"前排",faction:"火",star:5,hp:575,atk:72,def:42,spd:106},
+{id:"20512",name:"千手纲手",job:"辅",pos:"中排",faction:"火",star:5,hp:527,atk:90,def:40,spd:107},
+{id:"20513",name:"死司凭血·飞段",job:"法",pos:"后排",faction:"火",star:5,hp:490,atk:103,def:39,spd:103},
+{id:"20515",name:"忍界修罗·斑",job:"物",pos:"中排",faction:"火",star:5,hp:542,atk:113,def:41,spd:108},
+{id:"20516",name:"果心居士",job:"物",pos:"中排",faction:"火",star:5,hp:500,atk:105,def:40,spd:102},
+{id:"30101",name:"沙村忍者",job:"法",pos:"后排",faction:"风",star:1,hp:168,atk:34,def:14,spd:33},
+{id:"30201",name:"海老藏",job:"辅",pos:"中排",faction:"风",star:2,hp:234,atk:39,def:20,spd:46},
+{id:"30202",name:"音忍上忍",job:"物",pos:"中排",faction:"风",star:2,hp:237,atk:48,def:19,spd:46},
+{id:"30301",name:"次郎坊",job:"肉",pos:"前排",faction:"风",star:3,hp:321,atk:42,def:23,spd:62},
+{id:"30302",name:"重吾",job:"物",pos:"中排",faction:"风",star:3,hp:279,atk:61,def:22,spd:60},
+{id:"30303",name:"油女志乃",job:"肉",pos:"前排",faction:"风",star:3,hp:321,atk:42,def:23,spd:62},
+{id:"30304",name:"千代婆婆",job:"肉",pos:"前排",faction:"风",star:3,hp:321,atk:42,def:23,spd:62},
+{id:"30305",name:"静音",job:"物",pos:"中排",faction:"风",star:3,hp:279,atk:61,def:22,spd:60},
+{id:"30401",name:"少年·手鞠",job:"辅",pos:"中排",faction:"风",star:4,hp:369,atk:63,def:28,spd:75},
+{id:"30402",name:"少年·鸣人",job:"物",pos:"中排",faction:"风",star:4,hp:343,atk:75,def:27,spd:74},
+{id:"30403",name:"少年·我爱罗",job:"肉",pos:"前排",faction:"风",star:4,hp:394,atk:51,def:29,spd:76},
+{id:"30404",name:"日向花火",job:"法",pos:"后排",faction:"风",star:4,hp:336,atk:74,def:27,spd:74},
+{id:"30405",name:"少年·勘九郎",job:"辅",pos:"中排",faction:"风",star:4,hp:369,atk:63,def:28,spd:75},
+{id:"30501",name:"二代土影·无",job:"肉",pos:"前排",faction:"风",star:5,hp:564,atk:74,def:41,spd:109},
+{id:"30502",name:"我爱罗",job:"肉",pos:"前排",faction:"风",star:5,hp:564,atk:74,def:41,spd:109},
+{id:"30503",name:"漩涡香磷",job:"辅",pos:"中排",faction:"风",star:5,hp:527,atk:90,def:40,spd:107},
+{id:"30504",name:"猿飞阿斯玛",job:"物",pos:"中排",faction:"风",star:5,hp:490,atk:107,def:39,spd:105},
+{id:"30505",name:"罗砂",job:"法",pos:"后排",faction:"风",star:5,hp:480,atk:105,def:38,spd:106},
+{id:"30506",name:"大野木",job:"法",pos:"后排",faction:"风",star:5,hp:480,atk:105,def:38,spd:106},
+{id:"30507",name:"大蛇丸",job:"辅",pos:"中排",faction:"风",star:5,hp:527,atk:90,def:40,spd:107},
+{id:"30508",name:"仙人·鸣人",job:"物",pos:"中排",faction:"风",star:5,hp:490,atk:107,def:39,spd:105},
+{id:"30509",name:"波风水门",job:"物",pos:"中排",faction:"风",star:5,hp:490,atk:107,def:39,spd:108},
+{id:"30510",name:"晓·佩恩",job:"法",pos:"后排",faction:"风",star:5,hp:480,atk:105,def:38,spd:106},
+{id:"30511",name:"小南",job:"辅",pos:"中排",faction:"风",star:5,hp:480,atk:105,def:38,spd:106},
+{id:"30512",name:"志村团藏",job:"法",pos:"后排",faction:"风",star:5,hp:485,atk:107,def:39,spd:107},
+{id:"30513",name:"蝶舞·丁次",job:"物",pos:"中排",faction:"风",star:5,hp:490,atk:107,def:39,spd:105},
+{id:"30514",name:"月神·雏田",job:"物",pos:"中排",faction:"风",star:5,hp:624,atk:93,def:46,spd:110},
+{id:"30515",name:"净眼·博人",job:"物",pos:"中排",faction:"风",star:5,hp:624,atk:110,def:46,spd:110},
+{id:"40301",name:"阳",job:"法",pos:"后排",faction:"光",star:3,hp:302,atk:62,def:24,spd:63},
+{id:"40401",name:"山中井野",job:"辅",pos:"中排",faction:"光",star:4,hp:406,atk:65,def:31,spd:79},
+{id:"40402",name:"天天",job:"辅",pos:"中排",faction:"光",star:4,hp:406,atk:65,def:31,spd:79},
+{id:"40403",name:"日向雏田",job:"物",pos:"中排",faction:"光",star:4,hp:378,atk:77,def:30,spd:77},
+{id:"40404",name:"秋道丁次",job:"法",pos:"后排",faction:"光",star:4,hp:370,atk:76,def:30,spd:78},
+{id:"40501",name:"秽土·金角",job:"物",pos:"中排",faction:"光",star:5,hp:540,atk:110,def:43,spd:110},
+{id:"40502",name:"仙人·柱间",job:"法",pos:"后排",faction:"光",star:5,hp:529,atk:108,def:42,spd:111},
+{id:"40503",name:"九尾·鸣人",job:"法",pos:"后排",faction:"光",star:5,hp:529,atk:108,def:42,spd:111},
+{id:"40504",name:"迈特凯",job:"物",pos:"中排",faction:"光",star:5,hp:540,atk:110,def:43,spd:110},
+{id:"40505",name:"秽土·银角",job:"肉",pos:"前排",faction:"光",star:5,hp:621,atk:76,def:45,spd:114},
+{id:"40506",name:"漩涡玖辛奈",job:"辅",pos:"中排",faction:"光",star:5,hp:581,atk:93,def:44,spd:112},
+{id:"40507",name:"大筒木羽衣",job:"辅",pos:"中排",faction:"光",star:5,hp:581,atk:93,def:44,spd:112},
+{id:"40508",name:"九尾·水门",job:"辅",pos:"中排",faction:"光",star:5,hp:580,atk:94,def:44,spd:112},
+{id:"40509",name:"大筒木羽村",job:"法",pos:"后排",faction:"光",star:5,hp:529,atk:108,def:42,spd:111},
+{id:"40510",name:"自来也",job:"肉",pos:"前排",faction:"光",star:5,hp:625,atk:77,def:45,spd:112},
+{id:"40511",name:"飞雷神·水门",job:"物",pos:"中排",faction:"光",star:5,hp:624,atk:93,def:46,spd:110},
+{id:"40512",name:"仙法·自来也",job:"法",pos:"后排",faction:"光",star:5,hp:529,atk:128,def:42,spd:111},
+{id:"40513",name:"花前饮·纲手",job:"辅",pos:"后排",faction:"光",star:5,hp:581,atk:93,def:44,spd:112},
+{id:"40514",name:"血脉·鸣人&水门",job:"物",pos:"中排",faction:"光",star:5,hp:624,atk:93,def:46,spd:110},
+{id:"40515",name:"轮回因陀·佐助",job:"法",pos:"后排",faction:"光",star:5,hp:529,atk:128,def:42,spd:111},
+{id:"40516",name:"楔印之主·川木",job:"肉",pos:"前排",faction:"光",star:5,hp:624,atk:93,def:46,spd:110},
+{id:"40517",name:"百机操傀·千代",job:"法",pos:"后排",faction:"光",star:5,hp:529,atk:128,def:42,spd:111},
+{id:"50301",name:"阴",job:"物",pos:"中排",faction:"暗",star:3,hp:331,atk:54,def:25,spd:63},
+{id:"50401",name:"宇智波信",job:"法",pos:"后排",faction:"暗",star:4,hp:370,atk:77,def:30,spd:76},
+{id:"50402",name:"白绝·带土",job:"肉",pos:"前排",faction:"暗",star:4,hp:435,atk:54,def:32,spd:79},
+{id:"50403",name:"佐井",job:"肉",pos:"前排",faction:"暗",star:4,hp:435,atk:54,def:32,spd:79},
+{id:"50404",name:"君麻吕",job:"法",pos:"后排",faction:"暗",star:4,hp:370,atk:77,def:30,spd:76},
+{id:"50501",name:"角都",job:"法",pos:"后排",faction:"暗",star:5,hp:529,atk:110,def:42,spd:109},
+{id:"50502",name:"柱间细胞·斑",job:"物",pos:"中排",faction:"暗",star:5,hp:540,atk:112,def:43,spd:108},
+{id:"50503",name:"大筒木金式",job:"肉",pos:"前排",faction:"暗",star:5,hp:621,atk:77,def:45,spd:112},
+{id:"50504",name:"大筒木舍人",job:"物",pos:"中排",faction:"暗",star:5,hp:540,atk:112,def:43,spd:108},
+{id:"50505",name:"仙人兜",job:"法",pos:"后排",faction:"暗",star:5,hp:529,atk:110,def:42,spd:109},
+{id:"50506",name:"飞段",job:"物",pos:"中排",faction:"暗",star:5,hp:540,atk:112,def:43,spd:108},
+{id:"50507",name:"秽土·长门",job:"辅",pos:"中排",faction:"暗",star:5,hp:581,atk:95,def:44,spd:110},
+{id:"50508",name:"秽土·宇智波鼬",job:"物",pos:"中排",faction:"暗",star:5,hp:540,atk:112,def:43,spd:110},
+{id:"50509",name:"大筒木桃式",job:"物",pos:"中排",faction:"暗",star:5,hp:542,atk:113,def:41,spd:108},
+{id:"50510",name:"大筒木辉夜",job:"辅",pos:"中排",faction:"暗",star:5,hp:581,atk:95,def:44,spd:110},
+{id:"50511",name:"天道佩恩",job:"法",pos:"后排",faction:"暗",star:5,hp:529,atk:110,def:42,spd:111},
+{id:"50513",name:"血脉·佐助&鼬",job:"肉",pos:"前排",faction:"暗",star:5,hp:625,atk:77,def:45,spd:112},
+{id:"50514",name:"咒印·重吾",job:"肉",pos:"前排",faction:"暗",star:5,hp:621,atk:77,def:45,spd:112},
+{id:"50515",name:"六道·带土",job:"辅",pos:"中排",faction:"暗",star:5,hp:581,atk:93,def:44,spd:112},
+{id:"50516",name:"大筒木一式",job:"物",pos:"中排",faction:"暗",star:5,hp:542,atk:113,def:41,spd:108},
+{id:"50517",name:"卯月始祖·辉夜",job:"法",pos:"后排",faction:"暗",star:5,hp:529,atk:110,def:42,spd:111},
+{id:"50518",name:"谋转蛇影·兜",job:"法",pos:"后排",faction:"暗",star:5,hp:529,atk:110,def:42,spd:111},
+{id:"50519",name:"须佐苍神·斑",job:"物",pos:"中排",faction:"暗",star:5,hp:542,atk:120,def:41,spd:110}
+];
+HEROES.forEach(function(h){h.skill=genSkill(h.job,h.star);h.rageSkill=genRageSkill(h.job,h.star)});
+
+const CHAPTERS=[
+{id:101,name:"极北寒地",lv:6},{id:102,name:"宝石之地",lv:6},
+{id:103,name:"荒野沙漠",lv:6},{id:104,name:"森和平原",lv:6},
+{id:105,name:"矛速雨林",lv:6},{id:106,name:"玄冰寒地",lv:6},
+{id:107,name:"大师之地",lv:6},{id:108,name:"永夜森林",lv:6},
+{id:109,name:"龙脉神殿",lv:6},{id:110,name:"终焉之地",lv:6}
+];
+var IDLE_CHAPTERS=[
+  {id:1,name:'极北寒地'},{id:2,name:'宝石之地'},{id:3,name:'荒野沙漠'},
+  {id:4,name:'森和平原'},{id:5,name:'矛速雨林'},{id:6,name:'玄冰寒地'},
+  {id:7,name:'大师之地'},{id:8,name:'极北寒地·二'},{id:9,name:'宝石之地·二'},
+  {id:10,name:'荒野沙漠·二'},{id:11,name:'森和平原·二'},{id:12,name:'矛速雨林·二'}
+];
+function getChapterName(){var st=S.stage||1;var ch=Math.ceil(st/6);ch=Math.max(1,Math.min(12,ch));var c=IDLE_CHAPTERS.find(function(x){return x.id===ch});return c?'第'+ch+'章 · '+c.name:'第'+ch+'章'}
+
+const FC={水:'水',火:'火',风:'风',光:'光',暗:'暗'};
+const FCC={水:'var(--water)',火:'var(--fire)',风:'var(--wind)',光:'var(--light)',暗:'var(--dark)'};
+const JN={法:'法师',物:'战士',肉:'坦克',辅:'辅助'};
+const JC={法:'var(--mage)',物:'var(--warrior)',肉:'var(--tank)',辅:'var(--support)'};
+
+// ===== 底部导航(7按钮) =====
+var NAV=[
+  {s:'konoha',i:'🏯',t:'木叶'},
+  {s:'ninja',i:'🐱‍👤',t:'忍者'},
+  {s:'bag',i:'🎒',t:'背包'},
+  {s:'training',i:'⚔️',t:'修行',center:true},
+  {s:'trial',i:'🏛',t:'历练',locked:true},
+  {s:'guild',i:'👥',t:'组织',locked:true},
+  {s:'beast',i:'🐾',t:'尾兽',locked:true}
+];
+
+// ===== 商店数据(货架式) =====
+var SHOP_ITEMS=[
+  {id:'expScroll',name:'经验卷轴',icon:'📜',desc:'获得500点忍者经验',price:1000,currency:'silver',ci:'💰',discount:0},
+  {id:'advPill',name:'进阶丹×10',icon:'💊',desc:'获得10颗进阶丹',price:5000,currency:'silver',ci:'💰',discount:0},
+  {id:'stamina',name:'体力药水',icon:'🧪',desc:'恢复60点体力',price:50,currency:'gold',ci:'🪙',discount:0},
+  {id:'summon',name:'召唤卷',icon:'⛩️',desc:'随机召唤1个英雄',price:100,currency:'gold',ci:'🪙',discount:0},
+  {id:'silverPack',name:'银币袋',icon:'💰',desc:'获得2000银币',price:20,currency:'gold',ci:'🪙',discount:0},
+  {id:'advPillL',name:'进阶丹×50',icon:'💊',desc:'获得50颗进阶丹',price:200,currency:'gold',ci:'🪙',discount:0},
+  {id:'expBook',name:'经验典籍',icon:'📖',desc:'获得3000点忍者经验',price:80,currency:'gold',ci:'🪙',discount:0},
+  {id:'staPack',name:'体力礼包',icon:'📦',desc:'恢复200点体力',price:150,currency:'gold',ci:'🪙',discount:20}
+];
+
+// ===== 装备数据 =====
+var EQ_TYPES={weapon:'⚔️武器',armor:'👘衣服',helmet:'⛑头盔',boots:'👢鞋子'};
+var EQ_ICONS={weapon:'⚔️',armor:'👘',helmet:'⛑',boots:'👢'};
+var EQ_STAT={weapon:'atk',armor:'hp',helmet:'def',boots:'spd'};
+var QUALITY_NAMES=['','普通','精良','稀有','史诗','传说'];
+var QUALITY_COLORS=['','#9e9e9e','#4caf50','#2196f3','#9c27b0','#ffd54f'];
+
+// ===== 状态(gem→gold重命名) =====
+var S={gold:5000,silver:20000,exp:10000,advPill:200,sta:120,stage:1,lastOnline:Date.now(),own:{},team:[null,null,null,null,null,null,null,null,null],ch:{},bt:null,
+  summonPity:0,summonPool:0,shopRefreshLeft:5,shopRefreshDay:0,
+  equipTab:'equip',equipCat:'weapon',equipSelected:[],
+  equips:{},quickTrain:{freeUsed:0,paidUsed:0,lastCD:0,resetDate:''},arena:null};
+function save(){try{S.lastOnline=Date.now();localStorage.setItem('nc_save2',JSON.stringify(S))}catch(e){}}
+function load(){try{var d=JSON.parse(localStorage.getItem('nc_save2'));if(!d){d=JSON.parse(localStorage.getItem('nc_save'));if(d){d.gold=d.gold||d.gem||5000;delete d.gem}}
+  if(d){// 旧存档迁移
+  if(d.gold===undefined&&d.gem!==undefined){d.gold=d.gem;delete d.gem}
+  if(d.silver===undefined)d.silver=0;
+  if(d.exp===undefined)d.exp=0;
+  if(d.advPill===undefined)d.advPill=0;
+  if(d.stage===undefined)d.stage=1;
+  if(d.lastOnline===undefined)d.lastOnline=Date.now();
+  if(d.summonPity===undefined)d.summonPity=0;
+  if(d.summonPool===undefined)d.summonPool=0;
+  if(d.shopRefreshLeft===undefined)d.shopRefreshLeft=5;
+  if(d.shopRefreshDay===undefined)d.shopRefreshDay=0;
+  if(d.equipTab===undefined)d.equipTab='equip';
+  if(d.equipCat===undefined)d.equipCat='weapon';
+  if(d.equipSelected===undefined)d.equipSelected=[];
+  if(d.equips===undefined)d.equips={};
+  Object.keys(d.own||{}).forEach(function(id){
+    if(d.own[id].advCount===undefined&&d.own[id].starLv!==undefined){d.own[id].advCount=d.own[id].starLv;delete d.own[id].starLv}
+    if(d.own[id].advCount===undefined)d.own[id].advCount=0;
+    if(d.own[id].lv===undefined)d.own[id].lv=1;
+    if(d.own[id].n===undefined)d.own[id].n=1;
+    if(d.own[id].equip===undefined)d.own[id].equip={};
+  });
+  // Team migration: 5-slot -> 9-slot
+  if(d.team&&d.team.length===5){
+    var old=d.team;
+    d.team=[old[0],old[1],null,old[2],old[3],null,old[4],null,null];
+  }
+  while(d.team&&d.team.length<9)d.team.push(null);
+  if(d.team&&d.team.length>9)d.team=d.team.slice(0,9);
+  // quickTrain migration
+  if(!d.quickTrain)d.quickTrain={freeUsed:0,paidUsed:0,lastCD:0,resetDate:''};
+  // arena migration
+  if(!d.arena)d.arena=null;
+  Object.assign(S,d);return true
+  }}catch(e){}return false}
+
+function H(id){return HEROES.find(function(h){return h.id===id})}
+function R(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+
+// ===== 养成系统 =====
+function getLvCap(advCount){return 20+advCount*10}
+
+function getStats(id){
+  var h=H(id);if(!h)return{hp:0,atk:0,def:0,spd:0};
+  var o=S.own[id];var lv=o&&o.lv?o.lv:1;var advCount=o&&o.advCount?o.advCount:0;
+  var lvlMult=1+(lv-1)*0.03;var advMult=1+advCount*0.16;var mult=lvlMult*advMult;
+  var eqBonus=getEquipBonus(id);
+  return{hp:Math.floor(h.hp*mult)+advCount*200+eqBonus.hp,
+    atk:Math.floor(h.atk*mult)+advCount*40+eqBonus.atk,
+    def:Math.floor(h.def*mult)+advCount*16+eqBonus.def,
+    spd:Math.floor(h.spd*mult)+advCount*10+eqBonus.spd};
+}
+
+function getEquipBonus(heroId){
+  var bonus={hp:0,atk:0,def:0,spd:0};
+  var o=S.own[heroId];if(!o||!o.equip)return bonus;
+  Object.keys(o.equip).forEach(function(slot){
+    var eqId=o.equip[slot];if(!eqId||!S.equips[eqId])return;
+    var eq=S.equips[eqId];var stat=EQ_STAT[eq.type]||'atk';
+    var val=Math.floor(eq.star*15*Math.pow(1.5,eq.quality-1));
+    bonus[stat]+=val;
+  });
+  return bonus;
+}
+
+function calcPower(){
+  var total=0;S.team.forEach(function(id){if(!id)return;var st=getStats(id);total+=st.hp+st.atk+st.def+st.spd});return total;
+}
+
+// ===== 资源返还计算 =====
+function calcTotalUpgradeExp(lv){var t=0;for(var i=1;i<lv;i++)t+=12+(i-1)*8;return t}
+function calcTotalUpgradeSilver(lv){var t=0;for(var i=1;i<lv;i++)t+=53+(i-1)*30;return t}
+function calcTotalAdvSilver(advCount){var t=0;for(var i=0;i<advCount;i++)t+=10000*Math.pow(2,i);return t}
+function calcTotalAdvPills(advCount){var t=0;for(var i=0;i<advCount;i++)t+=50*Math.pow(2,i);return t}
+
+// ===== 挂机收益 =====
+var _idleTimer=null,_idleAnimTimers=[],_idleEnemyTimers=[],_pillCounter=0,_incomeSaveCtr=0;
+
+function calcOfflineIncome(){
+  if(!S.lastOnline)return null;var now=Date.now();
+  var diff=Math.min((now-S.lastOnline)/1000,12*3600);
+  if(diff<10)return null;var stage=S.stage||1;
+  return{exp:Math.floor(stage*2*diff),silver:Math.floor(stage*5*diff),
+    advPill:Math.floor(stage*0.1*diff),minutes:Math.floor(diff/60)};
+}
+
+function startIdleTimer(){
+  stopIdleTimer();_pillCounter=0;_incomeSaveCtr=0;
+  _idleTimer=setInterval(function(){
+    var stage=S.stage||1;
+    S.exp+=stage*2;S.silver+=stage*5;
+    _pillCounter++;if(_pillCounter>=10){S.advPill+=stage;_pillCounter=0}
+    _incomeSaveCtr++;if(_incomeSaveCtr>=10){save();_incomeSaveCtr=0}
+    res();updateIdleRates();
+  },1000);
+}
+
+function stopIdleTimer(){if(_idleTimer){clearInterval(_idleTimer);_idleTimer=null}}
+
+function startIdleAnim(){
+  stopIdleAnim();
+  var heroesEl=document.getElementById('train-heroes');
+  if(heroesEl){
+    var backHtml='',midHtml='',frontHtml='';
+    S.team.forEach(function(id,i){
+      if(!id)return;
+      var h=H(id);if(!h)return;
+      var row=i<3?'front':(i<6?'mid':'back');
+      var avHtml='<div class="train-hero-unit s'+h.star+'" style="border-color:'+SCOLOR[h.star]+';background:'+FCOLOR[h.faction]+'30;color:'+FCOLOR[h.faction]+'" id="ih-'+i+'">'+h.name.charAt(0)+'</div>';
+      if(row==='front')frontHtml+=avHtml;
+      else if(row==='mid')midHtml+=avHtml;
+      else backHtml+=avHtml;
+    });
+    heroesEl.innerHTML='<div class="train-formation">'+
+      '<div class="train-col back-col">'+(backHtml||'<div style="width:34px;height:34px"></div>')+'</div>'+
+      '<div class="train-col mid-col">'+(midHtml||'<div style="width:34px;height:34px"></div>')+'</div>'+
+      '<div class="train-col front-col">'+(frontHtml||'<div style="width:34px;height:34px"></div>')+'</div></div>';
+  }
+  var heroCount=S.team.filter(function(id){return id}).length;
+  heroCount=Math.max(1,Math.min(heroCount,5));
+  for(var k=0;k<heroCount;k++){
+    (function(delay){
+      var t=setTimeout(spawnIdleEnemy,delay);
+      _idleEnemyTimers.push(t);
+    })(k*400+Math.random()*300);
+  }
+  renderTrainDeco();
+  updateChapterDisplay();
+  renderTrainDrops();
+}
+
+function stopIdleAnim(){
+  _idleAnimTimers.forEach(function(t){clearInterval(t)});_idleAnimTimers=[];
+  _idleEnemyTimers.forEach(function(t){clearTimeout(t)});_idleEnemyTimers=[];
+  var scene=document.getElementById('train-scene');
+  if(scene){var enemies=scene.querySelectorAll('.train-enemy');for(var i=0;i<enemies.length;i++)enemies[i].remove()}
+}
+
+function renderTrainDeco(){
+  var deco=document.getElementById('train-deco');if(!deco)return;
+  var items=['💰','📦','📖','💎','⭐','🪙'];
+  var html='';
+  for(var i=0;i<5;i++){
+    var x=10+i*80+Math.random()*30;
+    html+='<div class="train-deco" style="left:'+x+'px;bottom:'+(2+Math.random()*8)+'px">'+items[Math.floor(Math.random()*items.length)]+'</div>';
+  }
+  deco.innerHTML=html;
+}
+
+function spawnIdleEnemy(){
+  var scene=document.getElementById('train-scene');if(!scene)return;
+  var heroCount=S.team.filter(function(id){return id}).length;
+  heroCount=Math.max(1,Math.min(heroCount,5));
+  var currentEnemies=scene.querySelectorAll('.train-enemy:not(.hit)');
+  if(currentEnemies.length>=heroCount)return;
+  var enemy=document.createElement('div');enemy.className='train-enemy';
+  var moveDur=2+Math.random()*3;
+  enemy.style.top=(20+Math.random()*120)+'px';
+  enemy.style.right=(-10-Math.random()*20)+'px';
+  enemy.style.animationDuration=moveDur.toFixed(1)+'s';
+  scene.appendChild(enemy);
+  var deathPct=0.4+Math.random()*0.35;
+  var deathTime=Math.floor(moveDur*deathPct*1000);
+  var dt=setTimeout(function(){
+    if(!enemy.parentNode||enemy.classList.contains('hit'))return;
+    killIdleEnemy(enemy);
+  },deathTime);
+  _idleEnemyTimers.push(dt);
+  var ct=setTimeout(function(){
+    if(enemy.parentNode&&!enemy.classList.contains('hit'))enemy.remove();
+  },Math.floor(moveDur*1000+1500));
+  _idleEnemyTimers.push(ct);
+}
+
+function killIdleEnemy(enemy){
+  if(!enemy.parentNode||enemy.classList.contains('hit'))return;
+  var teamMembers=[];
+  S.team.forEach(function(id,i){if(id)teamMembers.push(i)});
+  if(teamMembers.length){
+    var heroIdx=teamMembers[Math.floor(Math.random()*teamMembers.length)];
+    var heroEl=document.getElementById('ih-'+heroIdx);
+    if(heroEl){
+      heroEl.classList.remove('atk');void heroEl.offsetWidth;heroEl.classList.add('atk');
+      setTimeout(function(){if(heroEl)heroEl.classList.remove('atk')},400);
+    }
+  }
+  enemy.classList.add('hit');
+  setTimeout(function(){
+    if(enemy.parentNode)enemy.remove();
+    var delay=300+Math.random()*800;
+    var t=setTimeout(spawnIdleEnemy,delay);
+    _idleEnemyTimers.push(t);
+  },300);
+}
+
+function renderTrainDrops(){
+  var el=document.getElementById('train-drops');if(!el)return;
+  var stage=S.stage||1;
+  var items=[
+    {icon:'📖',name:'经验',color:'var(--accent)'},
+    {icon:'💰',name:'银币',color:'var(--silver-c)'},
+    {icon:'💊',name:'进阶丹',color:'#ce93d8'}
+  ];
+  if(stage>=3)items.push({icon:'⚔️',name:'装备',color:'#4caf50'});
+  if(stage>=6)items.push({icon:'⭐',name:'英雄',color:'#ffd54f'});
+  el.innerHTML=items.map(function(it){
+    return'<div class="train-drop-item"><div class="drop-icon">'+it.icon+'</div><div style="color:'+it.color+'">'+it.name+'</div></div>';
+  }).join('');
+}
+
+function updateChapterDisplay(){var el=document.getElementById("r-chapter");if(el)el.textContent=getChapterName()}
+
+function updateIdleRates(){
+  var stage=S.stage||1;
+  var el;el=document.getElementById('r-stage');if(el)el.textContent=stage;
+  el=document.getElementById('r-exp-rate');if(el)el.textContent=stage*2;
+  el=document.getElementById('r-silver-rate');if(el)el.textContent=stage*5;
+  el=document.getElementById('r-pill-rate');if(el)el.textContent=(stage*0.1).toFixed(1);
+  updateChapterDisplay();
+}
+
+// ===== 修行页操作 =====
+function pad2(n){return n<10?'0'+n:''+n}
+function getTodayStr(){var d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
+
+function checkQuickTrainReset(){
+  if(!S.quickTrain)S.quickTrain={freeUsed:0,paidUsed:0,lastCD:0,resetDate:''};
+  if(S.quickTrain.resetDate!==getTodayStr()){
+    S.quickTrain.freeUsed=0;S.quickTrain.paidUsed=0;S.quickTrain.resetDate=getTodayStr();save();
+  }
+}
+
+var _fastTrainCDTimer=null;
+function updateFastTrainBtn(){
+  checkQuickTrainReset();var btn=document.getElementById('fast-train-btn');if(!btn)return;
+  var qt=S.quickTrain;var freeLeft=Math.max(0,2-qt.freeUsed);
+  var now=Date.now();var cdEnd=qt.lastCD+5*60*1000;
+  if(now<cdEnd){
+    var sec=Math.ceil((cdEnd-now)/1000);var m=Math.floor(sec/60);var s=sec%60;
+    btn.innerHTML='<span class="train-btn-icon">⚡</span>快速修炼 (CD '+pad2(m)+':'+pad2(s)+')';
+    btn.style.opacity='0.5';btn.style.pointerEvents='none';
+  }else if(freeLeft>0){
+    btn.innerHTML='<span class="train-btn-icon">⚡</span>快速修炼 (免费'+freeLeft+'/2)';
+    btn.style.opacity='1';btn.style.pointerEvents='auto';
+  }else if(S.gold>=100){
+    btn.innerHTML='<span class="train-btn-icon">⚡</span>快速修炼 (100🪙)';
+    btn.style.opacity='1';btn.style.pointerEvents='auto';
+  }else{
+    btn.innerHTML='<span class="train-btn-icon">⚡</span>快速修炼 (明日重置)';
+    btn.style.opacity='0.4';btn.style.pointerEvents='none';
+  }
+}
+
+function startFastTrainCDTimer(){
+  if(_fastTrainCDTimer)clearInterval(_fastTrainCDTimer);
+  _fastTrainCDTimer=setInterval(function(){
+    updateFastTrainBtn();
+    var qt=S.quickTrain;var now=Date.now();var cdEnd=qt.lastCD+5*60*1000;
+    if(now>=cdEnd&&_fastTrainCDTimer){clearInterval(_fastTrainCDTimer);_fastTrainCDTimer=null}
+  },1000);
+}
+
+function fastTrain(){
+  checkQuickTrainReset();var qt=S.quickTrain;var freeLeft=Math.max(0,2-qt.freeUsed);
+  var now=Date.now();var cdEnd=qt.lastCD+5*60*1000;
+  if(now<cdEnd){toast('冷却中...');return}
+  if(freeLeft>0){qt.freeUsed++}
+  else{if(S.gold<100){toast('金条不足(需100金条)');return}S.gold-=100;qt.paidUsed++}
+  qt.lastCD=Date.now();
+  var stage=S.stage||1;
+  var expGain=stage*2*600;var silverGain=stage*5*600;var pillGain=stage*60;
+  S.exp+=expGain;S.silver+=silverGain;S.advPill+=pillGain;
+  save();res();updateFastTrainBtn();startFastTrainCDTimer();
+  toast('⚡修炼完成! 📖+'+expGain+' 💰+'+silverGain+' 💊+'+pillGain);
+}
+
+function challengeBoss(){
+  var stage=S.stage||1;
+  var ch=Math.ceil(stage/6);ch=Math.max(1,Math.min(10,ch));
+  var cid=100+ch;
+  var ch2=CHAPTERS.find(function(c){return c.id===cid});
+  if(!ch2){toast('暂无可用关卡');return}
+  if(S.sta<6){toast('体力不足');return}
+  openFormation(function(){
+    startBossBattle(ch2,cid,ch);
+  },'boss');
+}
+
+function startBossBattle(ch2,cid,ch){
+  S.sta-=6;
+  var diff=ch-1;var es=Math.min(5,1+diff);var pool=HEROES.filter(function(h){return h.star<=es});
+  var enemies=[];var mult=4.0+diff*1.2;
+  for(var i=0;i<5;i++){
+    var h=pool[R(0,pool.length-1)];var ehp=Math.floor(h.hp*mult);
+    var row=i<2?'front':(i<4?'mid':'back');
+    enemies.push(Object.assign({},h,{hp:ehp,mhp:ehp,chp:ehp,atk:Math.floor(h.atk*mult),def:Math.floor(h.def*mult),
+      skill:genSkill(h.job,h.star),rageSkill:genRageSkill(h.job,h.star),
+      shield:0,maxShield:0,rage:0,mrage:100,row:row,lv:1,totalDmgDealt:0}));
+  }
+  startBattle(ch2.name,enemies,cid);
+}
+
+function showDropDetail(){
+  var stage=S.stage||1;
+  var html='<div class="hero-select-title">🎁 掉落详情</div>'+
+    '<div style="font-size:12px;line-height:1.8;padding:8px">'+
+    '<div style="color:var(--accent);font-weight:900">第'+stage+'关 · '+getChapterName()+'</div>'+
+    '📖 经验: '+stage*2+'/s<br>💰 银币: '+stage*5+'/s<br>💊 进阶丹: '+(stage*0.1).toFixed(1)+'/10s';
+  if(stage>=3)html+='<br>⚔️ 装备: 小概率掉落';
+  if(stage>=6)html+='<br>⭐ 英雄: 极小概率掉落';
+  html+='</div><div style="text-align:center;margin-top:10px"><button class="btn btn-sm" onclick="closeDropDetail()">关闭</button></div>';
+  document.getElementById('drop-box').innerHTML=html;
+  document.getElementById('drop-modal').classList.add('show');
+}
+function closeDropDetail(){document.getElementById('drop-modal').classList.remove('show')}
+
+// ===== 页面切换 =====
+var _currentScreen='training';
+function go(name){
+  if(S.bt&&S.bt.running&&name!=='battle'){S.bt.running=false}
+  if(_currentScreen==='training'){stopIdleTimer();stopIdleAnim()}
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active')});
+  document.getElementById('s-'+name).classList.add('active');
+  var topbar=document.getElementById('global-topbar');
+  var navbar=document.getElementById('global-navbar');
+  if(name==='battle'){
+    topbar.style.display='none';navbar.style.display='none';
+  }else{
+    topbar.style.display='flex';navbar.style.display='flex';
+  }
+  _currentScreen=name;
+  renderNavbar(name);
+  var fn={konoha:renderKonoha,ninja:renderTeam,bag:renderBag,training:renderTraining,
+    trial:null,guild:null,beast:null,
+    summon:renderSummon,shop:renderShop,equip:renderEquip,battle:null,recycle:renderRecycle};
+  if(fn[name])fn[name]();
+  res();
+}
+
+// ===== 底部导航渲染 =====
+function renderNavbar(active){
+  var navbar=document.getElementById('global-navbar');
+  var html='';
+  NAV.forEach(function(n){
+    if(n.center){
+      html+='<div class="nav-center '+(n.s===active?'active':'')+'" onclick="'+(n.locked?"toast('即将开放')":"go('"+n.s+"')")+'">'+
+        '<div class="nav-center-icon">'+n.i+'</div>'+
+        '<div class="nav-center-text">'+n.t+'</div></div>';
+    }else{
+      html+='<div class="nav-item '+(n.locked?'locked':'')+' '+(n.s===active?'active':'')+'" onclick="'+(n.locked?"toast('即将开放')":"go('"+n.s+"')")+'">'+
+        '<div class="nav-icon">'+n.i+'</div>'+n.t+'</div>';
+    }
+  });
+  navbar.innerHTML=html;
+}
+
+// ===== 卡牌渲染 =====
+function card(h,sz){
+  sz=sz||'sm';var advCount=0;var lv=1;
+  if(S.own[h.id]){if(S.own[h.id].advCount)advCount=S.own[h.id].advCount;if(S.own[h.id].lv)lv=S.own[h.id].lv}
+  var cls='card card-'+sz+' s'+Math.min(5,h.star)+' fc-'+h.faction;
+  var starHtml='<div class="av-star">★'+h.star+'</div>';
+  if(advCount>0)starHtml+='<div class="av-star-sl">阶'+advCount+'</div>';
+  return'<div class="'+cls+'" onclick="showDetail(\''+h.id+'\')">'+
+    '<div class="avatar"><div class="av-body"></div><div class="av-head"><div class="av-eyes"><div class="av-eye"></div><div class="av-eye"></div></div></div><div class="av-wpn"></div>'+starHtml+'</div>'+
+    '<div class="card-info"><div class="card-name">'+h.name+'</div><div class="card-sub"><span style="color:'+FCC[h.faction]+'">'+FC[h.faction]+'</span> <span style="color:'+JC[h.job]+'">'+JN[h.job]+'</span> <span class="card-lv">Lv.'+lv+'</span></div></div></div>';
+}
+
+// ===== 资源 =====
+function res(){
+  var el;
+  el=document.getElementById('tb-gold');if(el)el.textContent=S.gold||0;
+  el=document.getElementById('tb-silver');if(el)el.textContent=S.silver||0;
+  el=document.getElementById('tb-power');if(el)el.textContent=calcPower();
+  document.querySelectorAll('#tb-silver,#sh-silver').forEach(function(e){e.textContent=S.silver});
+  document.querySelectorAll('#tb-gold,#sh-gold,#sm-gold').forEach(function(e){e.textContent=S.gold});
+  el=document.getElementById('k-sta');if(el)el.textContent=S.sta;
+  el=document.getElementById('k-exp');if(el)el.textContent=S.exp;
+  el=document.getElementById('k-pill');if(el)el.textContent=S.advPill;
+  el=document.getElementById('sh-refresh');if(el)el.textContent=S.shopRefreshLeft;
+}
+
+function toast(m){var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){if(t.parentNode)t.remove()},1800)}
+
+// ===== 木叶(主城) =====
+function renderKonoha(){res()}
+
+// ===== 修行(核心) =====
+function renderTraining(){
+  res();updateIdleRates();startIdleTimer();startIdleAnim();updateFastTrainBtn();startFastTrainCDTimer();
+}
+
+// ===== 召唤 =====
+var SUMMON_POOLS=[
+  {name:'常驻召唤池',rate:'★5 3% · ★4 12% · ★3 35% · ★1-2 50%',freeCD:0},
+  {name:'火之意志',rate:'★5 5% · ★4 15% · ★3 40% · ★1-2 40%',freeCD:86400},
+  {name:'晓之觉醒',rate:'★5 6% · ★4 18% · ★3 36% · ★1-2 40%',freeCD:172800}
+];
+
+function renderSummon(){
+  res();
+  var pool=SUMMON_POOLS[S.summonPool||0];
+  document.getElementById('summon-pool-name').textContent=pool.name;
+  document.getElementById('summon-feat').innerHTML=HEROES.filter(function(h){return h.star===5}).slice(0,8).map(function(h){return'<span style="color:'+FCC[h.faction]+'">'+h.name+'</span>'}).join('');
+  document.getElementById('summon-pools').innerHTML=SUMMON_POOLS.map(function(p,i){
+    return'<div class="summon-pool-tab '+(i===(S.summonPool||0)?'active':'')+'" onclick="switchSummonPool('+i+')">'+p.name+'</div>';
+  }).join('');
+  var pityLeft=9-(S.summonPity||0);
+  document.querySelector('.summon-pity').textContent='✨ '+pityLeft+'次内必得5星英雄';
+}
+
+function switchSummonPool(idx){S.summonPool=idx;save();renderSummon()}
+
+function roll(){
+  var pool=SUMMON_POOLS[S.summonPool||0];
+  var rates=pool.rate;
+  var fivePct=parseInt(rates.match(/★5\s*(\d+)%/)[1]);
+  var fourPct=parseInt(rates.match(/★4\s*(\d+)%/)[1]);
+  var threePct=parseInt(rates.match(/★3\s*(\d+)%/)[1]);
+  S.summonPity=(S.summonPity||0)+1;
+  var r=Math.random()*100;var s;
+  if(S.summonPity>=9){s=5;S.summonPity=0}
+  else if(r<fivePct){s=5;S.summonPity=0}
+  else if(r<fivePct+fourPct)s=4;
+  else if(r<fivePct+fourPct+threePct)s=3;
+  else if(r<80)s=2;
+  else s=1;
+  var p=HEROES.filter(function(h){return h.star===s});return p[R(0,p.length-1)];
+}
+
+function doSummon(n){
+  var cost=n===1?220:2000;if(S.gold<cost){toast('金条不足');return}
+  S.gold-=cost;var results=[];for(var i=0;i<n;i++)results.push(roll());
+  results.forEach(function(h){if(!S.own[h.id])S.own[h.id]={lv:1,n:1,advCount:0,equip:{}};else S.own[h.id].n++});
+  var c=document.getElementById('summon-cards');c.innerHTML='';
+  results.forEach(function(h,i){setTimeout(function(){var d=document.createElement('div');d.className='flip-in';d.innerHTML=card(h,'md');c.appendChild(d)},i*80)});
+  document.getElementById('summon-ov').classList.add('show');
+  var lg=document.getElementById('summon-log');
+  lg.innerHTML=results.map(function(h){return'<span style="color:'+FCC[h.faction]+'">★'+h.star+' '+h.name+'</span>'}).join(' · ')+'<br>'+lg.innerHTML;
+  save();res();renderSummon();
+}
+
+function closeSummonOv(){document.getElementById('summon-ov').classList.remove('show')}
+
+// ===== 阵容(9格预览) =====
+function renderTeam(){
+  var grid=document.getElementById('ninja-grid');
+  var ids=Object.keys(S.own);
+  var heroes=ids.map(function(id){return H(id)}).filter(Boolean);
+  heroes.sort(function(a,b){
+    var inA=S.team.indexOf(a.id)>=0;var inB=S.team.indexOf(b.id)>=0;
+    if(inA&&!inB)return -1;if(!inA&&inB)return 1;
+    var sa=getStats(a.id);var sb=getStats(b.id);
+    return(sb.hp+sb.atk*3+sb.def*2)-(sa.hp+sa.atk*3+sa.def*2);
+  });
+  if(!heroes.length){grid.innerHTML='<div class="empty">还没忍者，去召唤吧</div>';return}
+  var html='';
+  heroes.forEach(function(h){
+    var isInTeam=S.team.indexOf(h.id)>=0;
+    var borderStyle=isInTeam?'border-color:'+SCOLOR[h.star]+';box-shadow:0 0 8px '+SCOLOR[h.star]+'30':'';
+    html+='<div class="ninja-grid-item" onclick="showDetail(\''+h.id+'\')">'+
+      '<div style="'+borderStyle+'" class="card card-sm s'+h.star+' fc-'+h.faction+'">'+
+      '<div class="avatar"><div class="av-body"></div><div class="av-head"><div class="av-eyes"><div class="av-eye"></div><div class="av-eye"></div></div></div><div class="av-wpn"></div><div class="av-star">★'+h.star+'</div>'+(isInTeam?'<div class="fm-hero-deployed" style="bottom:24px;right:4px">上阵</div>':'')+'</div>'+
+      '<div class="card-info"><div class="card-name">'+h.name+'</div><div class="card-sub"><span style="color:'+FCC[h.faction]+'">'+FC[h.faction]+'</span> <span style="color:'+JC[h.job]+'">'+JN[h.job]+'</span> <span class="card-lv">Lv.'+(S.own[h.id].lv||1)+'</span></div></div></div></div>';
+  });
+  grid.innerHTML=html;
+  var pwrEl=document.getElementById('ninja-power');
+  if(pwrEl)pwrEl.textContent=calcPower();
+}
+
+function renderBench(){
+  // kept for compatibility but no longer used in ninja page
+}
+
+// ===== 布阵(九宫格) =====
+var _formationFilter='all';
+var _formationOnConfirm=null;
+var _formationMode='save'; // 'save' or 'boss' or 'arena'
+
+function openFormation(onConfirm,mode){
+  _formationOnConfirm=onConfirm||null;
+  _formationMode=mode||'save';
+  document.getElementById('formation-ov').classList.add('show');
+  var topbar=document.getElementById('global-topbar');
+  var navbar=document.getElementById('global-navbar');
+  topbar.style.display='none';navbar.style.display='none';
+  _formationFilter='all';
+  renderFormation();
+}
+
+function closeFormation(){
+  document.getElementById('formation-ov').classList.remove('show');
+  _formationOnConfirm=null;
+  _formationMode='save';
+  var topbar=document.getElementById('global-topbar');
+  var navbar=document.getElementById('global-navbar');
+  if(_currentScreen!=='battle'){topbar.style.display='flex';navbar.style.display='flex'}
+  renderTeam();
+}
+
+function confirmFormation(){
+  save();
+  if(_formationOnConfirm){
+    var cb=_formationOnConfirm;
+    var wasBoss=_formationMode==='boss'||_formationMode==='arena';
+    document.getElementById('formation-ov').classList.remove('show');
+    _formationOnConfirm=null;
+    _formationMode='save';
+    var topbar=document.getElementById('global-topbar');
+    var navbar=document.getElementById('global-navbar');
+    if(!wasBoss){topbar.style.display='flex';navbar.style.display='flex'}
+    cb();
+  }else{
+    closeFormation();
+    toast('布阵已保存');
+  }
+}
+
+// ===== 阵容光环计算 =====
+function calcFactionCounts(){
+  var counts={};HALO_FACTION_ORDER.forEach(function(f){counts[f]=0});
+  S.team.forEach(function(id){if(!id)return;var h=H(id);if(h&&counts[h.faction]!==undefined)counts[h.faction]++});
+  return counts;
+}
+function getActiveHalos(){
+  var counts=calcFactionCounts();var result=[];
+  // 各系单独光环
+  HALO_DATA.forEach(function(halo){
+    var c=counts[halo.faction];if(c<halo.minCount)return;
+    var bestTier=null;
+    for(var i=halo.tiers.length-1;i>=0;i--){if(c>=halo.tiers[i].count){bestTier=halo.tiers[i];break}}
+    if(bestTier)result.push({faction:halo.faction,name:halo.name,count:c,buffs:bestTier.buffs,desc:bestTier.desc});
+  });
+  // 增强融合(优先级高于基础融合和被吸收的单独光环)
+  var enhancedMatch=null;
+  HALO_ENHANCED_FUSIONS.forEach(function(ef){
+    var match=HALO_FACTION_ORDER.every(function(f){return counts[f]>=(ef.requires[f]||0)});
+    if(match)enhancedMatch=ef;
+  });
+  if(enhancedMatch){
+    // 增强融合替代基础融合,并吸收对应系2人tier的单独光环
+    result=result.filter(function(h){
+      if(h.faction===enhancedMatch.faction&&h.count<=2)return false;
+      return true;
+    });
+    result.push({faction:'enhanced',name:enhancedMatch.name,count:6,buffs:enhancedMatch.buffs,desc:enhancedMatch.desc});
+  }else{
+    // 基础融合: 5系各至少1个
+    var allOne=HALO_FACTION_ORDER.every(function(f){return counts[f]>=1});
+    var totalDeployed=S.team.filter(Boolean).length;
+    if(allOne&&totalDeployed>=5){
+      result.push({faction:'rainbow',name:HALO_RAINBOW.name,count:5,buffs:HALO_RAINBOW.buffs,desc:HALO_RAINBOW.desc});
+    }
+  }
+  return result;
+}
+var HALO_ICONS={水:'💧',火:'🔥',风:'🌿',光:'⚡',暗:'🌙'};
+function renderFmHalo(){
+  var el=document.getElementById('fm-halo');if(!el)return;
+  var counts=calcFactionCounts();var halos=getActiveHalos();
+  var html='';
+  HALO_DATA.forEach(function(halo){
+    var c=counts[halo.faction];var isActive=c>=halo.minCount;
+    var bestDesc='';var nextCount=halo.minCount;
+    if(isActive){
+      for(var i=halo.tiers.length-1;i>=0;i--){if(c>=halo.tiers[i].count){bestDesc=halo.tiers[i].desc;break}}
+    }
+    // 显示当前/下一个tier需要的数量
+    for(var i=0;i<halo.tiers.length;i++){if(c<halo.tiers[i].count){nextCount=halo.tiers[i].count;break}
+      else{nextCount=halo.tiers[i].count}}
+    var color=FCOLOR[halo.faction];
+    var bg=isActive?'background:'+color+'18;':'' ;
+    var bdr=isActive?'border-color:'+color+'60;':'';
+    html+='<div class="halo-tag'+(isActive?' active':'')+'" style="'+bg+bdr+'">'+
+      '<div class="halo-icon" style="background:'+color+'30;color:'+color+';border:1.5px solid '+color+'50">'+HALO_ICONS[halo.faction]+'</div>'+
+      '<span class="halo-name" style="'+(isActive?'color:'+color:'')+'">'+halo.name+'</span>'+
+      '<span class="halo-count" style="'+(isActive?'color:'+color:'')+'">'+c+'/'+nextCount+'</span>'+
+      (isActive?'<span class="halo-buff">'+bestDesc+'</span>':'')+
+      '</div>';
+  });
+  // 增强融合
+  var enhancedMatch=null;
+  HALO_ENHANCED_FUSIONS.forEach(function(ef){
+    var match=HALO_FACTION_ORDER.every(function(f){return counts[f]>=(ef.requires[f]||0)});
+    if(match)enhancedMatch=ef;
+  });
+  if(enhancedMatch){
+    var ecolor=FCOLOR[enhancedMatch.faction];
+    html+='<div class="halo-tag active" style="background:'+ecolor+'18;border-color:'+ecolor+'60">'+
+      '<div class="halo-icon" style="background:linear-gradient(135deg,'+ecolor+'40,#fff17640);color:'+ecolor+';border:1.5px solid '+ecolor+'60">🌈</div>'+
+      '<span class="halo-name" style="color:'+ecolor+'">'+enhancedMatch.name+'</span>'+
+      '<span class="halo-buff">'+enhancedMatch.desc+'</span>'+
+      '</div>';
+  }else{
+    // 基础融合
+    var allOne=HALO_FACTION_ORDER.every(function(f){return counts[f]>=1});
+    var totalDeployed=S.team.filter(Boolean).length;
+    var rainbowActive=allOne&&totalDeployed>=5;
+    var rbg=rainbowActive?'background:linear-gradient(135deg,rgba(66,165,245,.12),rgba(255,138,101,.12),rgba(129,199,132,.12),rgba(255,241,118,.12),rgba(206,147,216,.12));':'';
+    var rbdr=rainbowActive?'border-color:rgba(255,255,255,.25);':'';
+    html+='<div class="halo-tag'+(rainbowActive?' active':'')+'" style="'+rbg+rbdr+'">'+
+      '<div class="halo-icon" style="background:linear-gradient(135deg,#42a5f5,#ff8a65,#81c784,#fff176,#ce93d8);color:#fff;border:1.5px solid #fff3">🌈</div>'+
+      '<span class="halo-name">'+HALO_RAINBOW.name+'</span>'+
+      '<span class="halo-count">'+(rainbowActive?'5系':'--')+'</span>'+
+      (rainbowActive?'<span class="halo-buff">'+HALO_RAINBOW.desc+'</span>':'')+
+      '</div>';
+  }
+  el.innerHTML=html;
+}
+
+function renderFmBuffSidebar(){
+  var el=document.getElementById('fm-buff-sidebar');if(!el)return;
+  var halos=getActiveHalos();
+  if(!halos||!halos.length){el.innerHTML='';return}
+  var html='';
+  halos.forEach(function(halo){
+    var color=halo.faction==='rainbow'?'#fff':(halo.faction==='enhanced'?FCOLOR[halo.name.replace(/融合$/,'').charAt(0)==='深'?'暗':halo.name.replace(/融合$/,'').charAt(0)==='永'?'火':halo.name.replace(/融合$/,'').charAt(0)==='苍'?'风':halo.name.replace(/融合$/,'').charAt(0)==='辉'?'光':'水']:FCOLOR[halo.faction]);
+    var icon=halo.faction==='rainbow'?'🌈':(halo.faction==='enhanced'?'✨':(HALO_ICONS[halo.faction]||'✨'));
+    // 增强融合用对应系颜色
+    if(halo.faction==='enhanced'){
+      HALO_ENHANCED_FUSIONS.forEach(function(ef){if(ef.name===halo.name){color=FCOLOR[ef.faction]}});
+    }
+    var bg=halo.faction==='rainbow'?'background:linear-gradient(135deg,rgba(66,165,245,.25),rgba(255,138,101,.25),rgba(129,199,132,.25),rgba(255,241,118,.25),rgba(206,147,216,.25));':'background:'+color+'25;';
+    var shadow='box-shadow:0 0 8px '+color+'50;';
+    var border='border:2px solid '+color+'60;';
+    var label=halo.name.replace('之力','');
+    html+='<div class="fm-buff-icon breathing" style="'+bg+shadow+border+'">'+
+      icon+
+      '<div class="buff-label" style="color:'+color+'">'+label+'</div>'+
+      '</div>';
+  });
+  el.innerHTML=html;
+}
+
+function renderFormation(){
+  // 渲染英雄背包区
+  var heroGridEl=document.getElementById('fm-hero-grid');
+  var allIds=Object.keys(S.own);
+  var allHeroes=allIds.map(function(id){return H(id)}).filter(Boolean);
+  if(_formationFilter!=='all')allHeroes=allHeroes.filter(function(h){return h.faction===_formationFilter});
+  allHeroes.sort(function(a,b){
+    var inA=S.team.indexOf(a.id)>=0;var inB=S.team.indexOf(b.id)>=0;
+    if(inA&&!inB)return -1;if(!inA&&inB)return 1;
+    var sa=getStats(a.id);var sb=getStats(b.id);
+    return(sb.hp+sb.atk*3+sb.def*2)-(sa.hp+sb.atk*3+sa.def*2);
+  });
+  if(!allHeroes.length){
+    heroGridEl.innerHTML='<div class="empty" style="grid-column:1/-1">还没有忍者</div>';
+  }else{
+    heroGridEl.innerHTML=allHeroes.map(function(h){
+      var isInTeam=S.team.indexOf(h.id)>=0;
+      var lv=S.own[h.id]?S.own[h.id].lv||1:1;
+      var advCount=S.own[h.id]&&S.own[h.id].advCount?S.own[h.id].advCount:0;
+      var cls='card card-sm s'+Math.min(5,h.star)+' fc-'+h.faction;
+      var starHtml='<div class="av-star">★'+h.star+'</div>';
+      if(advCount>0)starHtml+='<div class="av-star-sl">阶'+advCount+'</div>';
+      return'<div class="fm-hero-card" onclick="onFmHeroClick(\''+h.id+'\')">'+
+        '<div class="'+cls+'">'+
+        '<div class="avatar"><div class="av-body"></div><div class="av-head"><div class="av-eyes"><div class="av-eye"></div><div class="av-eye"></div></div></div><div class="av-wpn"></div>'+starHtml+'</div>'+
+        '<div class="card-info"><div class="card-name">'+h.name+'</div><div class="card-sub"><span style="color:'+FCC[h.faction]+'">'+FC[h.faction]+'</span> <span style="color:'+JC[h.job]+'">'+JN[h.job]+'</span> <span class="card-lv">Lv.'+lv+'</span></div></div></div>'+
+        (isInTeam?'<div class="fm-hero-deployed">上阵</div>':'')+
+        '</div>';
+    }).join('');
+  }
+  // 渲染筛选
+  var filters=[{key:'all',icon:'🌐'},{key:'水',icon:'💧'},{key:'火',icon:'🔥'},{key:'风',icon:'🍃'},{key:'光',icon:'⚡'},{key:'暗',icon:'🌑'}];
+  var filterEl=document.getElementById('fm-filters');
+  filterEl.innerHTML=filters.map(function(f){
+    return'<div class="formation-filter '+(_formationFilter===f.key?'active':'')+'" onclick="setFormationFilter(\''+f.key+'\')">'+f.icon+'</div>';
+  }).join('');
+  // 渲染九宫格
+  var gridHtml='<div class="formation-col"><div class="formation-col-label" style="color:var(--mage)">后</div>';
+  for(var i=6;i<9;i++)gridHtml+=fmCellHTML(i);
+  gridHtml+='</div><div class="formation-col"><div class="formation-col-label" style="color:var(--warrior)">中</div>';
+  for(var i=3;i<6;i++)gridHtml+=fmCellHTML(i);
+  gridHtml+='</div><div class="formation-col"><div class="formation-col-label" style="color:var(--tank)">前</div>';
+  for(var i=0;i<3;i++)gridHtml+=fmCellHTML(i);
+  gridHtml+='</div>';
+  document.getElementById('fm-grid').innerHTML=gridHtml;
+  var powerEl=document.getElementById('fm-power');
+  if(powerEl)powerEl.textContent=calcPower();
+  var confirmBtn=document.getElementById('fm-confirm-btn');
+  if(confirmBtn){
+    if(_formationMode==='boss')confirmBtn.innerHTML='⚔️ 开战';
+    else if(_formationMode==='arena')confirmBtn.innerHTML='⚔️ 开战';
+    else confirmBtn.innerHTML='💾 保存布阵';
+  }
+  renderFmHalo();
+  renderFmBuffSidebar();
+}
+
+function fmCellHTML(idx){
+  var id=S.team[idx];
+  var labels=['前','前','前','中','中','中','后','后','后'];
+  if(id){
+    var h=H(id);
+    if(h){
+      return'<div class="formation-cell filled s'+h.star+'" style="border-color:'+SCOLOR[h.star]+'" onclick="onFmCellClick('+idx+')">'+
+        '<div class="cell-avatar fc-'+h.faction+'"><div class="av-body"></div><div class="av-head"><div class="av-eyes"><div class="av-eye"></div><div class="av-eye"></div></div></div></div>'+
+        '<div class="cell-name" style="color:'+FCC[h.faction]+'">'+h.name+'</div>'+
+        '<div class="cell-star">★'+h.star+'</div>'+
+        '<div class="cell-remove" onclick="event.stopPropagation();removeFromFormation('+idx+')">×</div>'+
+        '</div>';
+    }
+  }
+  return'<div class="formation-cell" onclick="onFmCellClick('+idx+')">'+
+    '<div class="plus">+</div>'+
+    '<div style="font-size:8px;color:var(--dim)">'+labels[idx]+'排</div>'+
+    '</div>';
+}
+
+function onFmCellClick(idx){
+  if(S.team[idx]){showDetail(S.team[idx])}
+  else{showFormationSelect(idx)}
+}
+
+function onFmHeroClick(id){
+  var idx=S.team.indexOf(id);
+  if(idx>=0){
+    // 已上阵，点击下阵
+    S.team[idx]=null;save();renderFormation();toast('已下阵');
+  }else{
+    // 未上阵，找第一个空格上阵
+    var count=S.team.filter(Boolean).length;
+    if(count>=5){toast('最多上阵5个忍者');return}
+    var slot=-1;
+    for(var i=0;i<9;i++){if(!S.team[i]){slot=i;break}}
+    if(slot>=0){S.team[slot]=id;save();renderFormation();toast('已上阵')}
+  }
+}
+
+function removeFromFormation(idx){S.team[idx]=null;save();renderFormation()}
+
+var _formationSlot=-1;
+function showFormationSelect(slotIdx){
+  _formationSlot=slotIdx;
+  var used=new Set(S.team.filter(Boolean));
+  var avail=Object.keys(S.own).filter(function(id){return !used.has(id)}).map(function(id){return H(id)}).filter(Boolean);
+  if(_formationFilter!=='all')avail=avail.filter(function(h){return h.faction===_formationFilter});
+  avail.sort(function(a,b){var sa=getStats(a.id);var sb=getStats(b.id);return(sb.hp+sb.atk*3+sb.def*2)-(sa.hp+sb.atk*3+sa.def*2)});
+  var box=document.getElementById('select-box');
+  var rowLabel=slotIdx<3?'前排':(slotIdx<6?'中排':'后排');
+  if(!avail.length)box.innerHTML='<div class="hero-select-title">选择忍者 · '+rowLabel+'</div><div class="hero-select-empty">没有可上阵的忍者</div><div style="text-align:center;margin-top:10px"><button class="btn btn-sm" onclick="closeSelect()">关闭</button></div>';
+  else box.innerHTML='<div class="hero-select-title">选择忍者 · '+rowLabel+'</div><div class="hero-select-grid">'+avail.map(function(h){return'<div onclick="deployToFormation(\''+h.id+'\')">'+card(h,'sm')+'</div>'}).join('')+'</div><div style="text-align:center;margin-top:10px"><button class="btn btn-sm" onclick="closeSelect()">取消</button></div>';
+  document.getElementById('select-modal').classList.add('show');
+}
+
+function deployToFormation(id){
+  if(_formationSlot<0||_formationSlot>8)return;
+  var count=S.team.filter(Boolean).length;
+  if(count>=5){toast('最多上阵5个忍者');return}
+  S.team[_formationSlot]=id;save();closeSelect();renderFormation();toast('已上阵');
+}
+
+function setFormationFilter(key){_formationFilter=key;renderFormation()}
+
+function smartFormation(){
+  var all=Object.keys(S.own).map(function(id){return H(id)}).filter(Boolean);
+  all.sort(function(a,b){var sa=getStats(a.id);var sb=getStats(b.id);return(sb.hp+sb.atk*3+sb.def*2)-(sa.hp+sb.atk*3+sa.def*2)});
+  S.team=[null,null,null,null,null,null,null,null,null];
+  var used={};var placed=0;
+  var tanks=all.filter(function(h){return h.job==='肉'});
+  var warriors=all.filter(function(h){return h.job==='物'});
+  var mages=all.filter(function(h){return h.job==='法'});
+  var supports=all.filter(function(h){return h.job==='辅'});
+  var frontPool=tanks.concat(warriors);
+  var fi=0;
+  for(var j=0;j<3&&placed<5;){
+    while(fi<frontPool.length&&used[frontPool[fi].id])fi++;
+    if(fi>=frontPool.length)break;
+    S.team[j]=frontPool[fi].id;used[frontPool[fi].id]=true;placed++;fi++;j++;
+  }
+  var midPool=supports.concat(warriors,mages);
+  var mi=0;
+  for(var j=3;j<6&&placed<5;){
+    while(mi<midPool.length&&used[midPool[mi].id])mi++;
+    if(mi>=midPool.length)break;
+    S.team[j]=midPool[mi].id;used[midPool[mi].id]=true;placed++;mi++;j++;
+  }
+  var backPool=mages.concat(all);
+  var bi=0;
+  for(var j=6;j<9&&placed<5;){
+    while(bi<backPool.length&&used[backPool[bi].id])bi++;
+    if(bi>=backPool.length)break;
+    S.team[j]=backPool[bi].id;used[backPool[bi].id]=true;placed++;bi++;j++;
+  }
+  save();renderFormation();toast('智能上阵完成');
+}
+
+function saveFormation(){confirmFormation()}
+
+// ===== 英雄选择弹窗 =====
+var _selectSlot=-1;
+function showHeroSelect(slotIdx){
+  _selectSlot=slotIdx;var used=new Set(S.team.filter(Boolean));
+  var avail=Object.keys(S.own).filter(function(id){return !used.has(id)}).map(function(id){return H(id)}).filter(Boolean);
+  avail.sort(function(a,b){var sa=getStats(a.id);var sb=getStats(b.id);return(sb.hp+sb.atk*3+sb.def*2)-(sa.hp+sb.atk*3+sa.def*2)});
+  var rowLabel=slotIdx<3?'前排':(slotIdx<6?'中排':'后排');
+  var box=document.getElementById('select-box');
+  if(!avail.length)box.innerHTML='<div class="hero-select-title">选择英雄上阵</div><div class="hero-select-empty">没有可上阵的英雄</div><div style="text-align:center;margin-top:10px"><button class="btn btn-sm" onclick="closeSelect()">关闭</button></div>';
+  else box.innerHTML='<div class="hero-select-title">选择英雄 · '+rowLabel+'</div><div class="hero-select-grid">'+avail.map(function(h){return'<div onclick="deployHero(\''+h.id+'\')">'+card(h,'sm')+'</div>'}).join('')+'</div><div style="text-align:center;margin-top:10px"><button class="btn btn-sm" onclick="closeSelect()">取消</button></div>';
+  document.getElementById('select-modal').classList.add('show');
+}
+
+function closeSelect(){_selectSlot=-1;document.getElementById('select-modal').classList.remove('show')}
+function deployHero(id){
+  if(_selectSlot<0)return;
+  var count=S.team.filter(Boolean).length;
+  if(count>=5){toast('阵容已满(最多5人)');return}
+  S.team[_selectSlot]=id;save();closeSelect();renderTeam();toast('已上阵');
+}
+function undeployHero(id){
+  for(var i=0;i<9;i++){if(S.team[i]===id){S.team[i]=null;break}}
+  save();closeModal();renderTeam();toast('已下阵');
+}
+function deployFromDetail(id){
+  if(S.team.filter(Boolean).length>=5){toast('阵容已满(最多5人)');return}
+  for(var i=0;i<9;i++){if(!S.team[i]){S.team[i]=id;save();closeModal();renderTeam();toast('已上阵');return}}
+  toast('阵容已满');
+}
+
+
+function autoTeam(){
+  smartFormation();renderTeam();
+}
+
+// ===== 背包 =====
+function renderBag(){
+  var grid=document.getElementById('bag-grid');
+  var items=document.getElementById('bag-items');
+  var eqIds=Object.keys(S.equips||{});
+  if(!eqIds.length){
+    grid.innerHTML='<div class="empty" style="grid-column:1/-1">还没有装备，去合成吧</div>';
+  }else{
+    grid.innerHTML=eqIds.map(function(eid){
+      var eq=S.equips[eid];var qc=QUALITY_COLORS[eq.quality]||'#9e9e9e';
+      return'<div class="equip-cell eq-quality-'+eq.quality+'" style="border-color:'+qc+'" onclick="showEquipDetail(\''+eid+'\')">'+
+        '<div class="eq-icon">'+(EQ_ICONS[eq.type]||'⚙️')+'</div>'+
+        '<div class="eq-star" style="color:'+qc+'">'+'★'.repeat(eq.star)+'</div>'+
+        '</div>';
+    }).join('');
+  }
+  items.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;font-size:11px">'+
+    '<span>💊进阶丹 <b style="color:var(--accent)">'+S.advPill+'</b></span>'+
+    '<span>📖经验 <b style="color:var(--accent)">'+S.exp+'</b></span>'+
+    '<span>⚡体力 <b style="color:var(--accent)">'+S.sta+'</b></span>'+
+    '</div>';
+}
+
+function showEquipDetail(eid){
+  var eq=S.equips[eid];if(!eq)return;
+  var stat=EQ_STAT[eq.type]||'atk';var statName={hp:'❤️生命',atk:'⚔️攻击',def:'🛡️防御',spd:'💨速度'}[stat];
+  var val=Math.floor(eq.star*15*Math.pow(1.5,eq.quality-1));
+  var qc=QUALITY_COLORS[eq.quality];var qn=QUALITY_NAMES[eq.quality];
+  var box=document.getElementById('select-box');
+  box.innerHTML='<div class="hero-select-title">'+EQ_ICONS[eq.type]+' '+qn+EQ_TYPES[eq.type]+'</div>'+
+    '<div style="text-align:center;padding:10px">'+
+    '<div style="font-size:18px;font-weight:900;color:'+qc+'">'+'★'.repeat(eq.star)+'</div>'+
+    '<div style="margin-top:6px;font-size:13px">'+statName+' +'+val+'</div>'+
+    '<div style="margin-top:8px;font-size:10px;color:var(--dim)">品质: '+qn+'</div></div>'+
+    '<div style="display:flex;gap:8px;margin-top:8px">'+
+    '<button class="btn btn-sm flex1" onclick="closeSelect()">关闭</button>'+
+    '<button class="btn btn-sm btn-fire flex1" onclick="sellEquip(\''+eid+'\')">出售 💰'+Math.floor(eq.star*100*Math.pow(2,eq.quality-1))+'</button></div>';
+  document.getElementById('select-modal').classList.add('show');
+}
+
+function sellEquip(eid){
+  var eq=S.equips[eid];if(!eq)return;
+  var price=Math.floor(eq.star*100*Math.pow(2,eq.quality-1));
+  S.silver+=price;delete S.equips[eid];
+  Object.keys(S.own).forEach(function(id){
+    var o=S.own[id];if(o&&o.equip){Object.keys(o.equip).forEach(function(slot){
+      if(o.equip[slot]===eid)delete o.equip[slot];
+    })}
+  });
+  save();closeSelect();renderBag();res();toast('出售成功! 💰+'+price);
+}
+
+// ===== 商店(货架式) =====
+function renderShop(){
+  res();
+  var today=new Date().toDateString();
+  if(S.shopRefreshDay!==today){S.shopRefreshLeft=5;S.shopRefreshDay=today;save()}
+  var html='<div class="shop-shelf">';
+  SHOP_ITEMS.forEach(function(item,i){
+    var canBuy=item.currency==='silver'?S.silver>=item.price:S.gold>=item.price;
+    var discountHtml=item.discount>0?'<div class="shop-discount">-'+item.discount+'%</div>':'';
+    html+='<div class="shop-shelf-item" onclick="buyItem(\''+item.id+'\')">'+
+      discountHtml+
+      '<div class="shop-shelf-icon">'+item.icon+'</div>'+
+      '<div class="shop-shelf-name">'+item.name+'</div>'+
+      '<div class="shop-shelf-desc">'+item.desc+'</div>'+
+      '<div class="shop-shelf-price"><span class="price-icon">'+item.ci+'</span>'+item.price+'</div>'+
+      '</div>';
+    if(i%2===1&&i<SHOP_ITEMS.length-1)html+='</div><div class="shop-shelf">';
+  });
+  html+='</div>';
+  document.getElementById('shop-list').innerHTML=html;
+}
+
+function buyItem(itemId){
+  var item=SHOP_ITEMS.find(function(it){return it.id===itemId});if(!item)return;
+  var price=item.discount>0?Math.floor(item.price*(100-item.discount)/100):item.price;
+  if(item.currency==='silver'){
+    if(S.silver<price){toast('银币不足');return}
+    S.silver-=price;
+  }else{
+    if(S.gold<price){toast('金条不足');return}
+    S.gold-=price;
+  }
+  if(itemId==='expScroll'){S.exp+=500;toast('获得500经验!')}
+  else if(itemId==='summon'){
+    var h=roll();if(!S.own[h.id])S.own[h.id]={lv:1,n:1,advCount:0,equip:{}};else S.own[h.id].n++;
+    toast('召唤成功! ★'+h.star+' '+h.name);
+  }
+  else if(itemId==='stamina'){S.sta+=60;toast('体力恢复60点!')}
+  else if(itemId==='advPill'){S.advPill+=10;toast('获得10颗进阶丹!')}
+  else if(itemId==='silverPack'){S.silver+=2000;toast('获得2000银币!')}
+  else if(itemId==='advPillL'){S.advPill+=50;toast('获得50颗进阶丹!')}
+  else if(itemId==='expBook'){S.exp+=3000;toast('获得3000经验!')}
+  else if(itemId==='staPack'){S.sta+=200;toast('体力恢复200点!')}
+  save();res();renderShop();
+}
+
+function refreshShop(){
+  if(S.shopRefreshLeft<=0){toast('今日刷新次数已用完');return}
+  S.shopRefreshLeft--;save();res();renderShop();toast('商店已刷新!');
+}
+
+// ===== 忍具合成 =====
+function switchEquipTab(tab){S.equipTab=tab;S.equipSelected=[];save();renderEquip()}
+function switchEquipCat(cat){S.equipCat=cat;S.equipSelected=[];save();renderEquip()}
+
+function renderEquip(){
+  document.querySelectorAll('#equip-tabs .equip-tab').forEach(function(el,i){
+    el.classList.toggle('active',i===(S.equipTab==='equip'?0:1));
+  });
+  document.querySelectorAll('#equip-cats .equip-cat').forEach(function(el){
+    el.classList.toggle('active',el.getAttribute('data-type')===S.equipCat);
+  });
+  if(S.equipTab==='gem'){
+    renderGemSynth();return;
+  }
+  var grid=document.getElementById('equip-grid');
+  var catEquips=Object.keys(S.equips).filter(function(eid){return S.equips[eid].type===S.equipCat});
+  var totalCells=Math.max(10,catEquips.length+2);
+  var html='';
+  for(var i=0;i<totalCells;i++){
+    if(i<catEquips.length){
+      var eid=catEquips[i];var eq=S.equips[eid];
+      var qc=QUALITY_COLORS[eq.quality]||'#9e9e9e';
+      var selected=S.equipSelected.indexOf(eid)>=0;
+      html+='<div class="equip-cell eq-quality-'+eq.quality+(selected?' selected':'')+'" style="border-color:'+qc+'" onclick="toggleEquipSelect(\''+eid+'\')">'+
+        '<div class="eq-icon">'+(EQ_ICONS[eq.type]||'⚙️')+'</div>'+
+        '<div class="eq-star" style="color:'+qc+'">'+'★'.repeat(eq.star)+'</div>'+
+        '</div>';
+    }else{
+      html+='<div class="equip-cell empty-cell"><div class="eq-icon" style="opacity:.2">⚙️</div></div>';
+    }
+  }
+  grid.innerHTML=html;
+  updateEquipPreview();
+}
+
+function renderGemSynth(){
+  var grid=document.getElementById('equip-grid');
+  grid.innerHTML='<div class="empty" style="grid-column:1/-1;padding:16px">勾玉合成功能即将开放</div>';
+  document.getElementById('equip-preview-content').innerHTML='勾玉合成即将开放';
+}
+
+function toggleEquipSelect(eid){
+  var idx=S.equipSelected.indexOf(eid);
+  if(idx>=0)S.equipSelected.splice(idx,1);
+  else{
+    var eq=S.equips[eid];
+    if(S.equipSelected.length>0){
+      var first=S.equips[S.equipSelected[0]];
+      if(first.star!==eq.star||first.quality!==eq.quality){
+        S.equipSelected=[];
+      }
+    }
+    if(S.equipSelected.length<3)S.equipSelected.push(eid);
+  }
+  save();renderEquip();
+}
+
+function updateEquipPreview(){
+  var content=document.getElementById('equip-preview-content');
+  if(S.equipSelected.length<3){
+    var eq=S.equipSelected.length>0?S.equips[S.equipSelected[0]]:null;
+    var need=3-S.equipSelected.length;
+    content.innerHTML='已选'+S.equipSelected.length+'/3 '+(eq?'(★'+eq.star+' '+QUALITY_NAMES[eq.quality]+EQ_TYPES[eq.type]+')':'')+' 还需选择'+need+'个';
+    return;
+  }
+  var eq=S.equips[S.equipSelected[0]];
+  var nextQ=eq.quality+1;
+  if(nextQ>5){content.innerHTML='<span style="color:#f44336">已是最高品质，无法继续合成</span>';return}
+  var curVal=Math.floor(eq.star*15*Math.pow(1.5,eq.quality-1));
+  var nextVal=Math.floor(eq.star*15*Math.pow(1.5,nextQ-1));
+  content.innerHTML='<span style="color:'+QUALITY_COLORS[eq.quality]+'">★'+eq.star+' '+QUALITY_NAMES[eq.quality]+EQ_TYPES[eq.type]+'</span>'+
+    ' → <span style="color:'+QUALITY_COLORS[nextQ]+'">★'+eq.star+' '+QUALITY_NAMES[nextQ]+EQ_TYPES[eq.type]+'</span>'+
+    '<br><span style="font-size:10px;color:var(--dim)">'+curVal+' → '+nextVal+'</span>';
+}
+
+function doEquipMerge(){
+  if(S.equipSelected.length<3){toast('请选择3个同星同级装备');return}
+  var eq=S.equips[S.equipSelected[0]];
+  var nextQ=eq.quality+1;
+  if(nextQ>5){toast('已是最高品质');return}
+  for(var i=1;i<3;i++){
+    var eq2=S.equips[S.equipSelected[i]];
+    if(!eq2||eq2.star!==eq.star||eq2.quality!==eq.quality||eq2.type!==eq.type){
+      toast('需选择3个同星同级同类装备');return;
+    }
+  }
+  var newId='eq_'+Date.now()+'_'+R(1000,9999);
+  var consumed=S.equipSelected.slice();
+  consumed.forEach(function(eid){delete S.equips[eid]});
+  S.equips[newId]={type:eq.type,star:eq.star,quality:nextQ};
+  S.equipSelected=[];
+  save();renderEquip();toast('合成成功! 获得'+QUALITY_NAMES[nextQ]+EQ_TYPES[eq.type]);
+}
+
+function doEquipMergeAll(){
+  var catEquips={};
+  Object.keys(S.equips).forEach(function(eid){
+    var eq=S.equips[eid];
+    var key=eq.type+'_'+eq.star+'_'+eq.quality;
+    if(!catEquips[key])catEquips[key]=[];
+    catEquips[key].push(eid);
+  });
+  var merged=0;
+  Object.keys(catEquips).forEach(function(key){
+    var ids=catEquips[key];
+    while(ids.length>=3){
+      var eq=S.equips[ids[0]];
+      if(eq.quality>=5)break;
+      var take=ids.splice(0,3);
+      var newId='eq_'+Date.now()+'_'+R(1000,9999);
+      take.forEach(function(eid){delete S.equips[eid]});
+      S.equips[newId]={type:eq.type,star:eq.star,quality:eq.quality+1};
+      merged++;
+      ids.push(newId);
+    }
+  });
+  S.equipSelected=[];
+  save();renderEquip();
+  if(merged>0)toast('一键合成完成! 合成了'+merged+'件');
+  else toast('没有可合成的装备');
+}
+
+// ===== 回收 =====
+var RECYCLE_GOLD=[0,10,30,80,200,500];
+function renderRecycle(){
+  var ids=Object.keys(S.own).filter(function(id){return S.own[id].n>0});
+  var heroes=ids.map(function(id){return H(id)}).filter(Boolean);
+  heroes.sort(function(a,b){
+    var inA=S.team.indexOf(a.id)>=0;var inB=S.team.indexOf(b.id)>=0;
+    if(inA&&!inB)return 1;if(!inA&&inB)return -1;
+    return b.star-a.star;
+  });
+  var grid=document.getElementById('recycle-grid');
+  if(!heroes.length){grid.innerHTML='<div class="empty">还没有英雄</div>';return}
+  grid.innerHTML=heroes.map(function(h){
+    var o=S.own[h.id];var lv=o.lv||1;var advCount=o.advCount||0;
+    var gold=RECYCLE_GOLD[h.star];
+    var isInTeam=S.team.indexOf(h.id)>=0;
+    var cls='card card-sm s'+Math.min(5,h.star)+' fc-'+h.faction;
+    var borderStyle=isInTeam?'border-color:'+SCOLOR[h.star]+';box-shadow:0 0 8px '+SCOLOR[h.star]+'30':'';
+    return'<div class="ninja-grid-item" onclick="confirmRecycle(\''+h.id+'\')">'+
+      '<div style="'+borderStyle+'" class="'+cls+'">'+
+      '<div class="avatar"><div class="av-body"></div><div class="av-head"><div class="av-eyes"><div class="av-eye"></div><div class="av-eye"></div></div></div><div class="av-wpn"></div><div class="av-star">★'+h.star+'</div>'+
+      (isInTeam?'<div class="fm-hero-deployed" style="bottom:24px;right:4px">上阵</div>':'')+
+      '</div>'+
+      '<div class="card-info"><div class="card-name">'+h.name+'</div><div class="card-sub"><span style="color:'+FCC[h.faction]+'">'+FC[h.faction]+'</span> <span class="card-lv">Lv.'+lv+'</span>'+(isInTeam?' <span style="color:#f44336">已上阵</span>':'')+'</div></div></div></div>';
+  }).join('');
+}
+
+function confirmRecycle(id){
+  var h=H(id);var o=S.own[id];if(!h||!o)return;
+  if(S.team.indexOf(id)>=0){toast('请先下阵该英雄');return}
+  var gold=RECYCLE_GOLD[h.star];var lv=o.lv||1;var advCount=o.advCount||0;
+  var refundExp=calcTotalUpgradeExp(lv);var refundSilver=calcTotalUpgradeSilver(lv)+calcTotalAdvSilver(advCount);var refundPills=calcTotalAdvPills(advCount);
+  var box=document.getElementById('select-box');
+  box.innerHTML='<div class="hero-select-title">确认回收</div>'+
+    '<div style="text-align:center;padding:12px">'+
+    '<div style="font-size:15px;font-weight:700;color:'+FCC[h.faction]+'">'+h.name+'</div>'+
+    '<div style="font-size:11px;color:var(--dim);margin-top:4px">Lv.'+lv+' 阶'+advCount+'</div>'+
+    '<div style="margin-top:10px;font-size:12px;line-height:1.8">'+
+    '🪙 金条 +'+gold+'<br>📖 经验 +'+refundExp+'<br>💰 银币 +'+refundSilver+'<br>💊 进阶丹 +'+refundPills+'</div></div>'+
+    '<div style="display:flex;gap:8px;margin-top:10px">'+
+    '<button class="btn btn-sm flex1" onclick="closeSelect()">取消</button>'+
+    '<button class="btn btn-sm btn-fire flex1" onclick="doRecycle(\''+id+'\')">确认回收</button></div>';
+  document.getElementById('select-modal').classList.add('show')}
+
+function doRecycle(id){
+  var h=H(id);var o=S.own[id];if(!h||!o)return;
+  var gold=RECYCLE_GOLD[h.star];var lv=o.lv||1;var advCount=o.advCount||0;
+  var refundExp=calcTotalUpgradeExp(lv);var refundSilver=calcTotalUpgradeSilver(lv)+calcTotalAdvSilver(advCount);var refundPills=calcTotalAdvPills(advCount);
+  S.gold+=gold;S.exp+=refundExp;S.silver+=refundSilver;S.advPill+=refundPills;
+  o.n--;if(o.n<=0){delete S.own[id];for(var i=0;i<9;i++){if(S.team[i]===id)S.team[i]=null}}
+  save();closeSelect();renderRecycle();res();toast('回收成功! 🪙+'+gold)}
+
+// ===== 英雄详情(升级+进阶+装备) =====
+function showDetail(id){
+  var h=H(id);if(!h)return;var o=S.own[id];var st=getStats(id);
+  var lv=o&&o.lv?o.lv:1;var advCount=o&&o.advCount?o.advCount:0;var count=o?o.n:0;
+  var skill=h.skill;var rageSkill=h.rageSkill;
+  var cap=getLvCap(advCount);
+  var expCost=12+(lv-1)*8;var silverCost=53+(lv-1)*30;
+  var canUp=o&&(S.exp||0)>=expCost&&(S.silver||0)>=silverCost&&lv<cap;
+  var advSilverCost=advCount<5?10000*Math.pow(2,advCount):0;
+  var advPillCost=advCount<5?50*Math.pow(2,advCount):0;
+  var canAdv=o&&advCount<5&&(S.silver||0)>=advSilverCost&&(S.advPill||0)>=advPillCost&&lv>=cap;
+  var isInTeam=S.team.indexOf(id)>=0;
+  var skillDesc=skill.desc.replace(/\n/g,'<br>');var rageDesc=rageSkill.desc.replace(/\n/g,'<br>');
+  // 装备槽
+  var eqSlots='<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0">';
+  ['weapon','armor','helmet','boots'].forEach(function(slot){
+    var eqId=o&&o.equip&&o.equip[slot];
+    var eqName=eqId&&S.equips[eqId]?QUALITY_NAMES[S.equips[eqId].quality]+EQ_TYPES[slot]:'空';
+    var eqColor=eqId&&S.equips[eqId]?QUALITY_COLORS[S.equips[eqId].quality]:'var(--dim)';
+    var eqIcon=EQ_ICONS[slot];
+    eqSlots+='<div class="det-attr" onclick="showEquipSelectForHero(\''+id+'\',\''+slot+'\')" style="cursor:pointer;flex-direction:row;justify-content:space-between;padding:6px 8px">'+
+      '<div class="det-attr-label" style="font-size:11px">'+eqIcon+' '+EQ_TYPES[slot].slice(2)+'</div>'+
+      '<div style="font-size:11px;color:'+eqColor+';font-weight:700">'+eqName+'</div></div>';
+  });
+  eqSlots+='</div>';
+  // 属性2x2网格
+  var attrs='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0">'+
+    '<div style="background:rgba(76,175,80,.1);border:1px solid rgba(76,175,80,.2);border-radius:8px;padding:8px;text-align:center">'+
+      '<div style="font-size:10px;color:#4caf50">❤️ 生命</div><div style="font-size:18px;font-weight:900;color:#4caf50">'+(o?st.hp:h.hp)+'</div></div>'+
+    '<div style="background:rgba(244,67,54,.1);border:1px solid rgba(244,67,54,.2);border-radius:8px;padding:8px;text-align:center">'+
+      '<div style="font-size:10px;color:#f44336">⚔️ 攻击</div><div style="font-size:18px;font-weight:900;color:#f44336">'+(o?st.atk:h.atk)+'</div></div>'+
+    '<div style="background:rgba(66,165,245,.1);border:1px solid rgba(66,165,245,.2);border-radius:8px;padding:8px;text-align:center">'+
+      '<div style="font-size:10px;color:#42a5f5">🛡️ 防御</div><div style="font-size:18px;font-weight:900;color:#42a5f5">'+(o?st.def:h.def)+'</div></div>'+
+    '<div style="background:rgba(255,152,0,.1);border:1px solid rgba(255,152,0,.2);border-radius:8px;padding:8px;text-align:center">'+
+      '<div style="font-size:10px;color:#ff9800">⚡ 速度</div><div style="font-size:18px;font-weight:900;color:#ff9800">'+(o?st.spd:h.spd)+'</div></div>'+
+    '</div>';
+  // 按钮
+  var teamBtn=isInTeam?'<button class="btn btn-sm btn-fire" style="flex:1" onclick="undeployHero(\''+id+'\')">下阵</button>':
+    (o?'<button class="btn btn-sm btn-accent" style="flex:1" onclick="deployFromDetail(\''+id+'\')">上阵</button>':'');
+  var upBtn=o?'<button class="btn btn-sm" style="flex:1;'+(canUp?'':'opacity:.5')+'" '+(canUp?'':'disabled')+' onclick="doUpgrade(\''+id+'\')">升级 📖'+expCost+' 💰'+silverCost+'</button>':'';
+  var advBtn=advCount>=5?'<button class="btn btn-sm" disabled style="flex:1">已满阶</button>':
+    o?'<button class="btn btn-sm btn-accent" style="flex:1;'+(canAdv?'':'opacity:.5')+'" '+(canAdv?'':'disabled')+' onclick="doAdvance(\''+id+'\')">进阶 💰'+advSilverCost+' 💊'+advPillCost+'</button>':'';
+
+  document.getElementById('hero-det').innerHTML=
+    '<div style="text-align:center;padding:8px 0">'+
+    // 名称
+    '<div style="font-size:18px;font-weight:900;color:'+FCC[h.faction]+';letter-spacing:1px">'+h.name+'</div>'+
+    // 等级 + 星级
+    '<div style="font-size:12px;color:var(--dim);margin-top:3px">Lv.'+lv+'/'+cap+'  '+'<span style="color:#ffd54f">'+'★'.repeat(h.star)+'☆'.repeat(5-h.star)+'</span>'+(advCount>0?' <span style="color:#4fc3f7;font-weight:700">阶'+advCount+'</span>':'')+'</div>'+
+    // 标签
+    '<div style="display:flex;gap:6px;justify-content:center;margin-top:6px">'+
+      '<span style="background:'+FCC[h.faction]+'20;color:'+FCC[h.faction]+';border:1px solid '+FCC[h.faction]+'40;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700">'+FC[h.faction]+'</span>'+
+      '<span style="background:'+JC[h.job]+'20;color:'+JC[h.job]+';border:1px solid '+JC[h.job]+'40;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700">'+JN[h.job]+'</span>'+
+      '<span style="background:rgba(79,195,247,.1);color:var(--accent);border:1px solid rgba(79,195,247,.3);padding:2px 10px;border-radius:12px;font-size:11px;font-weight:700">'+h.pos+'</span>'+
+    '</div></div>'+
+    eqSlots+
+    attrs+
+    // 技能
+    '<div class="det-skill"><div class="det-skill-name">'+skill.name+'</div><div class="det-skill-desc">'+skillDesc+'</div></div>'+
+    '<div class="det-skill" style="background:rgba(255,107,53,.05);border-color:rgba(255,107,53,.15)"><div class="det-skill-name" style="color:#ff6b35">'+rageSkill.name+'</div><div class="det-skill-desc">'+rageDesc+'</div></div>'+
+    (o?'<div style="text-align:center;font-size:11px;color:var(--dim);margin:4px 0">持有 ×'+count+' · 阶'+advCount+'</div>':'<div style="text-align:center;font-size:11px;color:#f44336">未持有</div>')+
+    // 操作按钮
+    '<div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap">'+teamBtn+upBtn+advBtn+'</div>'+
+    '<div style="text-align:center"><button class="btn btn-sm" onclick="closeModal()" style="width:100%;background:var(--card);color:var(--dim)">关闭</button></div>';
+  document.getElementById('hero-modal').classList.add('show')}
+
+function closeModal(){document.getElementById('hero-modal').classList.remove('show')}
+
+function showEquipSelectForHero(heroId,slot){
+  var cat=slot;var available=Object.keys(S.equips).filter(function(eid){
+    var eq=S.equips[eid];return eq.type===cat;
+  });
+  var equippedByOthers={};
+  Object.keys(S.own).forEach(function(id){
+    var o=S.own[id];if(o&&o.equip){Object.keys(o.equip).forEach(function(s){
+      if(o.equip[s]&&id!==heroId)equippedByOthers[o.equip[s]]=true;
+    })}
+  });
+  available=available.filter(function(eid){return !equippedByOthers[eid]});
+  var o=S.own[heroId];var currentEq=o&&o.equip&&o.equip[slot];
+  var box=document.getElementById('select-box');
+  if(!available.length&&currentEq){
+    box.innerHTML='<div class="hero-select-title">'+EQ_ICONS[slot]+' 选择装备</div>'+
+      '<div style="text-align:center;padding:12px">'+
+      '<button class="btn btn-sm btn-fire" onclick="unequipHero(\''+heroId+'\',\''+slot+'\')">卸下当前装备</button>'+
+      '</div><div style="margin-top:10px;text-align:center"><button class="btn btn-sm" onclick="closeSelect()">关闭</button></div>';
+  }else if(!available.length){
+    box.innerHTML='<div class="hero-select-title">'+EQ_ICONS[slot]+' 选择装备</div>'+
+      '<div class="hero-select-empty">没有可用装备</div>'+
+      '<div style="text-align:center;margin-top:10px"><button class="btn btn-sm" onclick="closeSelect()">关闭</button></div>';
+  }else{
+    box.innerHTML='<div class="hero-select-title">'+EQ_ICONS[slot]+' 选择装备</div>'+
+      '<div class="hero-select-grid">'+available.map(function(eid){
+        var eq=S.equips[eid];var qc=QUALITY_COLORS[eq.quality];
+        var stat=EQ_STAT[eq.type];var val=Math.floor(eq.star*15*Math.pow(1.5,eq.quality-1));
+        var isCurrent=currentEq===eid;
+        return'<div class="equip-cell eq-quality-'+eq.quality+(isCurrent?' selected':'')+'" style="border-color:'+qc+';width:auto;height:auto;aspect-ratio:auto;padding:8px" onclick="equipHero(\''+heroId+'\',\''+slot+'\',\''+eid+'\')">'+
+          '<div class="eq-icon">'+EQ_ICONS[eq.type]+'</div>'+
+          '<div class="eq-star" style="color:'+qc+'">'+'★'.repeat(eq.star)+'</div>'+
+          '<div style="font-size:8px;color:'+qc+'">'+QUALITY_NAMES[eq.quality]+'</div>'+
+          '<div style="font-size:8px">+'+val+'</div></div>';
+      }).join('')+'</div>'+
+      (currentEq?'<div style="text-align:center;margin-top:8px"><button class="btn btn-sm btn-fire" onclick="unequipHero(\''+heroId+'\',\''+slot+'\')">卸下当前装备</button></div>':'')+
+      '<div style="text-align:center;margin-top:8px"><button class="btn btn-sm" onclick="closeSelect()">关闭</button></div>';
+  }
+  document.getElementById('select-modal').classList.add('show');
+}
+
+function equipHero(heroId,slot,equipId){
+  var o=S.own[heroId];if(!o)return;
+  if(!o.equip)o.equip={};
+  o.equip[slot]=equipId;
+  save();closeSelect();showDetail(heroId);toast('装备已穿戴');
+}
+
+function unequipHero(heroId,slot){
+  var o=S.own[heroId];if(!o||!o.equip)return;
+  delete o.equip[slot];
+  save();closeSelect();showDetail(heroId);toast('装备已卸下');
+}
+
+function doUpgrade(id){var o=S.own[id];if(!o){toast('未拥有');return}var lv=o.lv||1;var advCount=o.advCount||0;
+  var cap=getLvCap(advCount);if(lv>=cap){toast('已达等级上限(需先进阶)');return}
+  var expCost=12+(lv-1)*8;var silverCost=53+(lv-1)*30;
+  if((S.exp||0)<expCost){toast('经验不足');return}if((S.silver||0)<silverCost){toast('银币不足');return}
+  S.exp-=expCost;S.silver-=silverCost;o.lv=lv+1;save();res();showDetail(id);toast('升级成功! Lv.'+o.lv)}
+
+function doAdvance(id){var o=S.own[id];if(!o){toast('未拥有');return}var advCount=o.advCount||0;
+  if(advCount>=5){toast('已达最高阶');return}
+  var lv=o.lv||1;var cap=getLvCap(advCount);if(lv<cap){toast('需先达到等级上限Lv.'+cap);return}
+  var silverCost=10000*Math.pow(2,advCount);var pillCost=50*Math.pow(2,advCount);
+  if((S.silver||0)<silverCost){toast('银币不足');return}if((S.advPill||0)<pillCost){toast('进阶丹不足');return}
+  S.silver-=silverCost;S.advPill-=pillCost;o.advCount=advCount+1;save();res();showDetail(id);toast('进阶成功! 阶'+o.advCount)}
+
+// ===== 战斗 =====
+var BT_SPD={normal:900,fast:350};
+
+function startBattle(title,enemies,cid){
+  var allies=[];S.team.forEach(function(id,pos){
+    if(!id)return;var h=H(id);if(!h)return;var st=getStats(id);var o=S.own[id]||{lv:1};
+    var row=pos<3?'front':(pos<6?'mid':'back');
+    allies.push(Object.assign({},h,{hp:st.hp,mhp:st.hp,chp:st.hp,atk:st.atk,def:st.def,spd:st.spd,
+      shield:0,maxShield:0,skill:h.skill,rageSkill:h.rageSkill,rage:0,mrage:100,row:row,teamPos:pos,lv:o.lv||1,totalDmgDealt:0}));
+  });
+  if(!allies.length){toast('阵容为空');if(cid){S.sta+=6;res()}return}
+  // 应用阵容光环buff
+  var halos=getActiveHalos();
+  if(halos.length){
+    allies.forEach(function(u){
+      halos.forEach(function(halo){
+        if(halo.buffs.hp_max_per){var add=Math.floor(u.mhp*halo.buffs.hp_max_per/1000);u.hp+=add;u.mhp+=add;u.chp+=add}
+        if(halo.buffs.atk_per){u.atk+=Math.floor(u.atk*halo.buffs.atk_per/1000)}
+      });
+    });
+  }
+  enemies.forEach(function(e){e.totalDmgDealt=0});
+  S.bt={title:title,cid:cid,ally:allies,enemy:enemies,round:0,done:false,won:false,speed:'normal',running:true,dropHero:null,buffs:[],maxRounds:15};
+  go('battle');document.getElementById('bt-title').textContent='⚔️ '+title;
+  document.getElementById('bt-log').innerHTML='<div class="info">⚔️ 战斗开始!</div>';
+  document.getElementById('bt-spd-btn').textContent='⏩ 加速';
+  document.getElementById('bt-round2').textContent='第0/15回合';
+  renderBattleHalos(halos);
+  // 记录激活光环的阵营列表，供战斗单位渲染用
+  var hFactions=[];halos.forEach(function(h){if(h.faction&&h.faction!=='rainbow'&&h.faction!=='enhanced'&&hFactions.indexOf(h.faction)<0)hFactions.push(h.faction);if(h.faction==='enhanced'){HALO_ENHANCED_FUSIONS.forEach(function(ef){if(ef.name===h.name&&hFactions.indexOf(ef.faction)<0)hFactions.push(ef.faction)})}});
+  S.bt._haloFactions=hFactions;
+  renderBF();
+  btLog('我方'+allies.length+'人 vs 敌方'+enemies.length+'人','info','var(--accent)');
+  if(halos&&halos.length){halos.forEach(function(h){btLog('✨ '+h.name+' ('+h.desc+')','skill','#4fc3f7')})}
+  setTimeout(btNextRound,400);
+}
+
+function btNextRound(){var bt=S.bt;if(!bt||bt.done||!bt.running)return;bt.round++;
+  document.getElementById('bt-round').textContent='回合 '+bt.round;
+  document.getElementById('bt-round2').textContent='第'+bt.round+'/15回合';
+  btLog('── 回合 '+bt.round+' ──','info','var(--accent)');processBuffsAtRoundStart();
+  var units=[];bt.ally.forEach(function(u,i){if(u.chp>0)units.push({side:'a',idx:i})});
+  bt.enemy.forEach(function(u,i){if(u.chp>0)units.push({side:'e',idx:i})});
+  units.sort(function(a,b){var ua=bt[a.side==='a'?'ally':'enemy'][a.idx];var ub=bt[b.side==='a'?'ally':'enemy'][b.idx];return ub.spd-ua.spd});
+  btLog('行动: '+units.map(function(u){return bt[u.side==='a'?'ally':'enemy'][u.idx].name}).join('→'),'info');
+  bt._actions=units;bt._actIdx=0;setTimeout(btDoAction,300)}
+
+function processBuffsAtRoundStart(){var bt=S.bt;if(!bt)return;var toRemove=[];
+  bt.buffs.forEach(function(buff,idx){var arr=buff.side==='a'?bt.ally:bt.enemy;var target=arr[buff.idx];
+    if(!target||target.chp<=0)return;
+    if(buff.type==='burn'){var burnDmg=Math.floor(target.mhp*0.05);target.chp=Math.max(0,target.chp-burnDmg);
+      var elId=buff.side==='a'?'au'+buff.idx:'eu'+buff.idx;showFloat(elId,'🔥'+burnDmg,'fburn');updateHP(buff.side,buff.idx);btLog(target.name+' 灼烧 -'+burnDmg+'HP','burn');updateShieldBar(buff.side,buff.idx)}
+    buff.turns--;if(buff.turns<=0)toRemove.push(idx)});
+  for(var i=toRemove.length-1;i>=0;i--)bt.buffs.splice(toRemove[i],1);renderBF()}
+
+function isChargeSkill(skill){
+  if(!skill)return false;
+  if(skill.charge!==undefined)return skill.charge;
+  if(skill.type==='heal')return false;
+  if(skill.type==='aoe')return false;
+  if(skill.type==='row')return true;
+  if(skill.type==='single')return true;
+  return false;
+}
+
+function getChargeOffset(srcSide,srcIdx,targets,tSide,bt){
+  var srcElId=srcSide==='a'?'au'+srcIdx:'eu'+srcIdx;
+  var srcEl=document.getElementById(srcElId);
+  if(!srcEl||!targets||!targets.length)return{dx:0,dy:0};
+  var firstTarget=targets[0];
+  var tArr=tSide==='e'?bt.enemy:bt.ally;
+  var tIdx=tArr.indexOf(firstTarget);
+  var tElId=tSide==='e'?'eu'+tIdx:'au'+tIdx;
+  var tEl=document.getElementById(tElId);
+  if(!tEl)return{dx:0,dy:0};
+  var srcRect=srcEl.getBoundingClientRect();
+  var tRect=tEl.getBoundingClientRect();
+  var dx=tRect.left-srcRect.left;
+  var dy=tRect.top-srcRect.top;
+  var dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist<1)return{dx:0,dy:0};
+  var moveDist=Math.max(0,dist-60);
+  var ratio=moveDist/dist;
+  return{dx:Math.floor(dx*ratio),dy:Math.floor(dy*ratio)};
+}
+
+function doChargeAnim(srcSide,srcIdx,offset,onHit){
+  var elId=srcSide==='a'?'au'+srcIdx:'eu'+srcIdx;
+  var el=document.getElementById(elId);
+  if(!el){onHit();return}
+  el.classList.add('charge-move');
+  el.style.transform='translate('+offset.dx+'px,'+offset.dy+'px)';
+  setTimeout(function(){
+    el.classList.add('charge-flash');
+    onHit();
+    setTimeout(function(){
+      el.classList.remove('charge-flash');
+      el.style.transform='translate(0,0)';
+      setTimeout(function(){
+        el.classList.remove('charge-move');
+      },300);
+    },200);
+  },300);
+}
+
+function useSkill(src,srcSide,srcIdx,callback){var bt=S.bt;var skill=src.skill;
+  var elId=srcSide==='a'?'au'+srcIdx:'eu'+srcIdx;var spd=BT_SPD[bt.speed];
+  var charge=isChargeSkill(skill);
+  if(!charge){addCls(elId,'skill-cast');}
+  btLog('🔥 '+src.name+' 释放 '+skill.name+' → '+getTargetName(skill.target),'skill','#ffd54f');
+  setTimeout(function(){if(bt.done)return;
+    if(!charge){rmCls(elId,'skill-cast');
+      if(skill.type==='heal')doHealSkill(src,srcSide,srcIdx,skill,callback);
+      else doDamageSkill(src,srcSide,srcIdx,skill,callback);
+    }else{
+      var tSide=srcSide==='a'?'e':'a';var targetArr=tSide==='e'?bt.enemy:bt.ally;var targets=[];
+      if(skill.target==='enemy_all')targets=targetArr.filter(function(u){return u&&u.chp>0});
+      else if(skill.target==='enemy_front'){targets=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='front'});if(!targets.length)targets=targetArr.filter(function(u){return u&&u.chp>0})}
+      else if(skill.target==='enemy_mid'){targets=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='mid'});if(!targets.length)targets=targetArr.filter(function(u){return u&&u.chp>0})}
+      else if(skill.target==='enemy_back'){targets=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='back'});if(!targets.length)targets=targetArr.filter(function(u){return u&&u.chp>0})}
+      else if(skill.target==='enemy_front_one'){var frontAlive=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='front'});var alive=targetArr.filter(function(u){return u&&u.chp>0});var pool=frontAlive.length>0?frontAlive:alive;targets=[pool[R(0,pool.length-1)]].filter(Boolean)}
+      else{var frontAlive2=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='front'});var alive2=targetArr.filter(function(u){return u&&u.chp>0});var pool2=frontAlive2.length>0?frontAlive2:alive2;targets=[pool2[R(0,pool2.length-1)]].filter(Boolean)}
+      var offset=getChargeOffset(srcSide,srcIdx,targets,tSide,bt);
+      doChargeAnim(srcSide,srcIdx,offset,function(){
+        if(skill.type==='heal')doHealSkill(src,srcSide,srcIdx,skill,callback);
+        else doDamageSkill(src,srcSide,srcIdx,skill,callback);
+      });
+    }
+  },spd*0.4)}
+
+function getTargetName(target){switch(target){case'enemy_all':return'敌方全体';case'enemy_front':return'敌方前排';case'enemy_mid':return'敌方中排';case'enemy_back':return'敌方后排';case'enemy_front_one':return'敌方前排单体';case'enemy_one':return'敌方单体';case'ally_all':return'己方全体';case'ally_wounded':return'己方伤员';default:return'目标'}}
+
+function doHealSkill(src,srcSide,srcIdx,skill,callback){var bt=S.bt;var spd=BT_SPD[bt.speed];
+  var healArr=srcSide==='a'?bt.ally:bt.enemy;var targets=[];var healAmount=Math.floor(src.atk*skill.mult);
+  if(skill.target==='ally_all')targets=healArr.filter(function(u){return u&&u.chp>0});
+  else{var wounded=healArr.filter(function(u){return u&&u.chp>0&&u.chp<u.mhp}).sort(function(a,b){return(a.chp/a.mhp)-(b.chp/b.mhp)});targets=wounded.slice(0,3);if(targets.length===0)targets=[healArr.find(function(u){return u&&u.chp>0})]}
+  var healed=0;targets.forEach(function(tgt,t){if(!tgt)return;var tIdx=healArr.indexOf(tgt);var tElId=srcSide==='a'?'au'+tIdx:'eu'+tIdx;
+    var actualHeal=Math.min(tgt.mhp-tgt.chp,healAmount);tgt.chp=Math.min(tgt.mhp,tgt.chp+actualHeal);healed++;
+    setTimeout(function(){showFloat(tElId,'+'+actualHeal,'fheal');updateHP(srcSide,tIdx);updateRage(srcSide,tIdx)},t*100)});
+  btLog(src.name+' 治疗 '+healAmount+'HP x'+healed+'目标','heal');
+  var isRage=skill.isRage||src._isRageSkill;
+  if(src.job==='辅'&&(src.star>=4||isRage)){var buffPct=isRage?15:10;healArr.forEach(function(u,i){if(u&&u.chp>0)u.atkBuff=buffPct});btLog('全体攻击力提升'+buffPct+'%!','skill')}
+  src.rage=Math.min(src.mrage,src.rage+20);updateRage(srcSide,srcIdx);setTimeout(callback,spd*0.5)}
+
+function doDamageSkill(src,srcSide,srcIdx,skill,callback){var bt=S.bt;var spd=BT_SPD[bt.speed];
+  var tSide=srcSide==='a'?'e':'a';var targetArr=tSide==='e'?bt.enemy:bt.ally;var targets=[];
+  var isRage=skill.isRage||src._isRageSkill;
+  var isCharge=isChargeSkill(skill);
+  if(skill.target==='enemy_all')targets=targetArr.filter(function(u){return u&&u.chp>0});
+  else if(skill.target==='enemy_front'){targets=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='front'});if(!targets.length)targets=targetArr.filter(function(u){return u&&u.chp>0})}
+  else if(skill.target==='enemy_mid'){targets=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='mid'});if(!targets.length)targets=targetArr.filter(function(u){return u&&u.chp>0})}
+  else if(skill.target==='enemy_back'){targets=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='back'});if(!targets.length)targets=targetArr.filter(function(u){return u&&u.chp>0})}
+  else if(skill.target==='enemy_front_one'){var frontAlive=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='front'});var alive=targetArr.filter(function(u){return u&&u.chp>0});var pool=frontAlive.length>0?frontAlive:alive;targets=[pool[R(0,pool.length-1)]].filter(Boolean)}
+  else{var frontAlive2=targetArr.filter(function(u){return u&&u.chp>0&&u.row==='front'});var alive2=targetArr.filter(function(u){return u&&u.chp>0});var pool2=frontAlive2.length>0?frontAlive2:alive2;targets=[pool2[R(0,pool2.length-1)]].filter(Boolean)}
+  if(!targets.length){callback();return}
+  if(!isCharge){addCls(srcSide==='a'?'au'+srcIdx:'eu'+srcIdx,srcSide==='a'?'atk-right':'atk-left');}
+  setTimeout(function(){if(bt.done){callback();return}if(!isCharge){rmCls(srcSide==='a'?'au'+srcIdx:'eu'+srcIdx,'atk-right atk-left');}
+    targets.forEach(function(tgt,t){if(!tgt)return;var tIdx=targetArr.indexOf(tgt);var tElId=tSide==='e'?'eu'+tIdx:'au'+tIdx;
+      var baseDmg=Math.floor(src.atk*skill.mult);var dmg=Math.max(1,baseDmg-Math.floor(tgt.def*0.5));var crit=Math.random()<0.15;if(crit)dmg=Math.floor(dmg*1.5);
+      if(tgt.shield>0){var absorb=Math.min(tgt.shield,dmg);tgt.shield-=absorb;dmg-=absorb;updateShieldBar(tSide,tIdx)}
+      tgt.chp=Math.max(0,tgt.chp-dmg);tgt.rage=Math.min(tgt.mrage,tgt.rage+15);
+      src.totalDmgDealt=(src.totalDmgDealt||0)+dmg;
+      setTimeout(function(){addCls(tElId,'flash-red');setTimeout(function(){rmCls(tElId,'flash-red')},400);
+        showFloat(tElId,crit?'💥'+dmg:''+dmg,crit?'fcrit':'fdmg');addCls(tElId,'hit');setTimeout(function(){rmCls(tElId,'hit')},300);updateHP(tSide,tIdx);updateRage(tSide,tIdx);
+        if(tgt.chp<=0){addCls(tElId,'dead-unit');btLog(src.name+(crit?' 暴击!':'')+' → '+tgt.name+' -'+dmg+' 💀','dmg')}
+        else btLog(src.name+(crit?' 暴击!':'')+' → '+tgt.name+' -'+dmg,'dmg')},t*80)});
+    if(src.job==='法'&&(src.star>=3||isRage)){targets.forEach(function(tgt){if(!tgt||tgt.chp<=0)return;var tIdx=targetArr.indexOf(tgt);var hasBurn=false;
+      bt.buffs.forEach(function(b){if(b.side===tSide&&b.idx===tIdx&&b.type==='burn'){b.turns=2;hasBurn=true}});
+      if(!hasBurn){bt.buffs.push({side:tSide,idx:tIdx,type:'burn',dmg:Math.floor(tgt.mhp*0.05),turns:2});btLog(tgt.name+' 附加灼烧!','burn')}});renderBF()}
+    if(src.job==='肉'){var shieldMult=isRage?(1.0+src.star*0.1):(0.5+src.star*0.05);var shieldAmount=Math.floor(src.atk*shieldMult);
+      var myArr=srcSide==='a'?bt.ally:bt.enemy;var myUnit=myArr[srcIdx];
+      if(myUnit){myUnit.shield+=shieldAmount;myUnit.maxShield+=shieldAmount;updateShieldBar(srcSide,srcIdx);btLog(src.name+' 获得 '+shieldAmount+' 护盾!','skill','#4fc3f7')}}
+    src.rage=Math.min(src.mrage,src.rage+20);updateRage(srcSide,srcIdx);setTimeout(function(){callback()},spd*0.5)},spd*0.3)}
+
+function useRageSkill(src,srcSide,srcIdx,callback){var bt=S.bt;
+  btLog('💥 '+src.name+' 怒气爆发！释放 '+src.rageSkill.name,'skill','#ff6b35');
+  var originalSkill=src.skill;src.skill=src.rageSkill;src._isRageSkill=true;
+  useSkill(src,srcSide,srcIdx,function(){src.skill=originalSkill;src._isRageSkill=false;src.rage=0;updateRage(srcSide,srcIdx);callback()})}
+
+function updateShieldBar(side,idx){var elId=side==='a'?'au'+idx:'eu'+idx;var el=document.getElementById(elId);if(!el)return;
+  var bt=S.bt;var unit=side==='a'?bt.ally[idx]:bt.enemy[idx];if(!unit)return;var sb=el.querySelector('.shield-bar');
+  if(unit.shield>0){if(!sb){sb=document.createElement('div');sb.className='shield-bar';sb.innerHTML='<div class="shield-fill" style="width:100%"></div>';el.appendChild(sb)}
+    var pct=Math.min(100,(unit.shield/unit.maxShield)*100);sb.querySelector('.shield-fill').style.width=pct+'%'}
+  else if(sb)sb.remove()}
+
+function updateRage(side,idx){var elId=side==='a'?'au'+idx:'eu'+idx;var el=document.getElementById(elId);if(!el)return;
+  var bt=S.bt;if(!bt)return;var unit=side==='a'?bt.ally[idx]:bt.enemy[idx];if(!unit)return;
+  var rf=el.querySelector('.rage-fill');if(rf){var pct=Math.min(100,(unit.rage/unit.mrage)*100);rf.style.width=pct+'%'}
+  if(unit.rage>=unit.mrage)el.classList.add('rage-full');else el.classList.remove('rage-full')}
+
+function btDoAction(){var bt=S.bt;if(!bt||bt.done||!bt.running)return;var actions=bt._actions;
+  while(bt._actIdx<actions.length){var a=actions[bt._actIdx];var u=bt[a.side==='a'?'ally':'enemy'][a.idx];if(u&&u.chp>0)break;bt._actIdx++}
+  if(bt._actIdx>=actions.length){document.querySelectorAll('.b-unit.active').forEach(function(el){el.classList.remove('active')});
+    var aa=bt.ally.filter(function(u){return u.chp>0}).length;var ea=bt.enemy.filter(function(u){return u.chp>0}).length;
+    btLog('[回合结束] 存活 己方'+aa+' 敌方'+ea,'info','#888');
+    if(!ea){bt.done=true;bt.won=true;btLog('🏆 胜利!','info','#4caf50');showResult();return}
+    if(!aa){bt.done=true;btLog('💀 失败','info','#f44336');showResult();return}
+    if(bt.round>=bt.maxRounds){bt.done=true;btLog('⏰ 超时','info','#ff9800');showResult();return}
+    setTimeout(function(){btNextRound()},bt.speed==='normal'?600:250);return}
+  var act=actions[bt._actIdx];var src=bt[act.side==='a'?'ally':'enemy'][act.idx];
+  var elId=act.side==='a'?'au'+act.idx:'eu'+act.idx;var spd=BT_SPD[bt.speed];
+  var sideLabel=act.side==='a'?'我方':'敌方';
+  btLog('▶ '+sideLabel+' '+src.name+' 行动 ['+(bt._actIdx+1)+'/'+actions.length+']','info','#888');addCls(elId,'active');
+  setTimeout(function(){if(bt.done||!bt.running){rmCls(elId,'active');bt._actIdx++;setTimeout(function(){btDoAction()},100);return}
+    if(src.rage>=src.mrage&&src.rageSkill){rmCls(elId,'active');useRageSkill(src,act.side,act.idx,function(){bt._actIdx++;setTimeout(function(){btDoAction()},spd*0.2)});return}
+    var useSkillRoll=Math.random()<0.6;
+    if(useSkillRoll&&src.skill){rmCls(elId,'active');useSkill(src,act.side,act.idx,function(){bt._actIdx++;setTimeout(function(){btDoAction()},spd*0.2)})}
+    else{var tSide=act.side==='a'?'e':'a';var targetArr=tSide==='e'?bt.enemy:bt.ally;
+      var frontTargets=targetArr.filter(function(e){return e&&e.chp>0&&e.row==='front'});
+      var midTargets=targetArr.filter(function(e){return e&&e.chp>0&&e.row==='mid'});
+      var targets=frontTargets.length>0?frontTargets:(midTargets.length>0?midTargets:targetArr.filter(function(e){return e&&e.chp>0}));
+      if(!targets.length){rmCls(elId,'active');bt._actIdx++;setTimeout(function(){btDoAction()},100);return}
+      var tgt=targets[R(0,targets.length-1)];var tArr=tSide==='e'?bt.enemy:bt.ally;var tIdx=tArr.indexOf(tgt);var tElId=tSide==='e'?'eu'+tIdx:'au'+tIdx;
+      var dmg=Math.max(1,src.atk-Math.floor(tgt.def*0.5));var crit=Math.random()<0.15;if(crit)dmg=Math.floor(dmg*1.5);
+      if(tgt.shield>0){var absorb=Math.min(tgt.shield,dmg);tgt.shield-=absorb;dmg-=absorb;updateShieldBar(tSide,tIdx)}
+      tgt.chp=Math.max(0,tgt.chp-dmg);tgt.rage=Math.min(tgt.mrage,tgt.rage+15);src.rage=Math.min(src.mrage,src.rage+20);
+      src.totalDmgDealt=(src.totalDmgDealt||0)+dmg;
+      addCls(elId,act.side==='a'?'atk-right':'atk-left');
+      setTimeout(function(){if(bt.done)return;rmCls(elId,'active atk-right atk-left');
+        addCls(tElId,'hit');showFloat(tElId,crit?'💥'+dmg:''+dmg,crit?'fcrit':'fdmg');updateHP(tSide,tIdx);updateRage(tSide,tIdx);updateRage(act.side,act.idx);
+        if(tgt.chp<=0){addCls(tElId,'dead-unit');btLog(src.name+(crit?' 暴击!':'')+' → '+tgt.name+' -'+dmg+' 💀','dmg')}
+        else btLog(src.name+(crit?' 暴击!':'')+' → '+tgt.name+' -'+dmg,'dmg');
+        setTimeout(function(){rmCls(tElId,'hit')},300);
+        setTimeout(function(){if(bt.done)return;bt._actIdx++;btDoAction()},spd*0.25)},spd*0.35)}},spd*0.3)}
+
+function addCls(id,c){var el=document.getElementById(id);if(el)el.classList.add.apply(el.classList,c.split(' '))}
+function rmCls(id,c){var el=document.getElementById(id);if(el)el.classList.remove.apply(el.classList,c.split(' '))}
+
+function showFloat(tgtId,text,type){var el=document.getElementById(tgtId);if(!el)return;var n=document.createElement('div');
+  n.className='float-num '+type;n.textContent=text;el.appendChild(n);setTimeout(function(){if(n.parentNode)n.remove()},900)}
+
+function updateHP(side,idx){var u=side==='a'?S.bt.ally[idx]:S.bt.enemy[idx];var elId=side==='a'?'au'+idx:'eu'+idx;
+  var el=document.getElementById(elId);if(!el)return;var fill=el.querySelector('.b-hp-fill');
+  if(fill){var pct=Math.max(0,u.chp/u.mhp*100);fill.style.width=pct+'%';fill.style.background=u.chp/u.mhp>.5?'#4caf50':u.chp/u.mhp>.2?'#ff9800':'#f44336'}
+  if(u.chp<=0)el.classList.add('dead-unit')}
+
+function btLog(text,type,color){var log=document.getElementById('bt-log');var d=document.createElement('div');d.className=type||'info';if(color)d.style.color=color;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight}
+
+// ===== 战斗界面渲染(3排左右对攻) =====
+function renderBattleUnit(u,idx,side){
+  var fc=FCOLOR[u.faction]||(side==='e'?'#d32f2f':'#888');var sc=SCOLOR[u.star]||'#9e9e9e';
+  var pct=Math.max(0,u.chp/u.mhp*100);var bc=u.chp/u.mhp>.5?'#4caf50':u.chp/u.mhp>.2?'#ff9800':'#f44336';
+  var dead=u.chp<=0?' dead-unit':'';var burnClass=hasBuff(side,idx,'burn')?' has-burn':'';
+  var rageClass=u.rage>=u.mrage?' rage-full':'';
+  var isEnemy=side==='e';var unitClass=isEnemy?'b-unit enemy-unit':'b-unit';var prefix=side==='e'?'eu':'au';
+  var lv=u.lv||1;var shieldHtml='';
+  if(u.shield>0){var shieldPct=Math.min(100,(u.shield/u.maxShield)*100);shieldHtml='<div class="shield-bar"><div class="shield-fill" style="width:'+shieldPct+'%"></div></div>'}
+  var ragePct=Math.min(100,(u.rage/u.mrage)*100);
+  var rageBg=u.rage>=u.mrage?'linear-gradient(90deg,#ff9800,#ffd54f)':'linear-gradient(90deg,#2196f3,#ff9800)';
+  // 友方单位显示阵营buff小图标
+  var haloMark='';
+  if(side==='a'&&S.bt&&S.bt._haloFactions){
+    var fIcon=HALO_ICONS[u.faction];var fColor=FCOLOR[u.faction];
+    if(S.bt._haloFactions.indexOf(u.faction)>=0&&fIcon){
+      haloMark='<div class="b-unit-halo" style="background:'+fColor+';color:#000;box-shadow:0 0 6px '+fColor+'80">'+fIcon+'</div>';
+    }
+  }
+  return'<div class="'+unitClass+dead+burnClass+rageClass+'" id="'+prefix+idx+'" style="border-color:'+sc+'60">'+
+    '<div class="b-av" style="background:linear-gradient(135deg,'+fc+',#222);border-color:'+sc+'40"><span style="position:absolute;top:1px;right:1px;font-size:6px;color:'+sc+';font-weight:900">'+'★'.repeat(u.star)+'</span>'+haloMark+'</div>'+
+    '<div class="b-nm" style="color:'+sc+'">'+u.name.slice(0,3)+'<span class="b-lv">Lv.'+lv+'</span></div>'+
+    '<div class="b-hp"><div class="b-hp-fill" style="width:'+pct+'%;background:'+bc+'"></div></div>'+
+    '<div class="rage-bar"><div class="rage-fill" style="width:'+ragePct+'%;background:'+rageBg+'"></div></div>'+shieldHtml+'</div>'}
+
+function renderBattleHalos(halos){
+  var el=document.getElementById('bt-halos');if(!el)return;
+  if(!halos||!halos.length){el.innerHTML='';return}
+  var html='';
+  halos.forEach(function(halo){
+    var color='#fff';
+    if(halo.faction==='rainbow'){color='#fff'}
+    else if(halo.faction==='enhanced'){HALO_ENHANCED_FUSIONS.forEach(function(ef){if(ef.name===halo.name)color=FCOLOR[ef.faction]})}
+    else{color=FCOLOR[halo.faction]}
+    var icon=halo.faction==='rainbow'?'🌈':(halo.faction==='enhanced'?'✨':(HALO_ICONS[halo.faction]||'✨'));
+    var bg=halo.faction==='rainbow'?'background:linear-gradient(135deg,rgba(66,165,245,.15),rgba(255,138,101,.15),rgba(129,199,132,.15),rgba(255,241,118,.15),rgba(206,147,216,.15));':'background:'+color+'15;';
+    var bdr='border-color:'+color+'40;';
+    html+='<div class="bh-tag" style="'+bg+bdr+'">'+
+      '<div class="bh-icon" style="background:'+color+'25;color:'+color+';border:1px solid '+color+'40">'+icon+'</div>'+
+      '<span class="bh-name" style="color:'+color+'">'+halo.name+'</span>'+
+      '<span class="bh-buff">'+halo.desc+'</span>'+
+      '</div>';
+  });
+  el.innerHTML=html;
+}
+
+function renderBF(){var bt=S.bt;
+  // 我方: 后(左) → 中 → 前(右，靠近敌人)
+  var allyCols=[
+    {label:'后',cls:'back-col',units:bt.ally.filter(function(u){return u.row==='back'})},
+    {label:'中',cls:'mid-col',units:bt.ally.filter(function(u){return u.row==='mid'})},
+    {label:'前',cls:'front-col',units:bt.ally.filter(function(u){return u.row==='front'})}
+  ];
+  var allyHTML='';
+  allyCols.forEach(function(col){
+    allyHTML+='<div class="battle-col '+col.cls+'"><div class="battle-col-label">'+col.label+'</div>';
+    col.units.forEach(function(u){allyHTML+=renderBattleUnit(u,bt.ally.indexOf(u),'a')});
+    if(!col.units.length)allyHTML+='<div style="width:44px;height:58px"></div>';
+    allyHTML+='</div>';
+  });
+  document.getElementById('bt-ally').innerHTML=allyHTML;
+  // 敌方: 前(左，靠近我方) → 中 → 后(右)
+  var enemyCols=[
+    {label:'前',cls:'front-col',units:bt.enemy.filter(function(u){return u.row==='front'})},
+    {label:'中',cls:'mid-col',units:bt.enemy.filter(function(u){return u.row==='mid'})},
+    {label:'后',cls:'back-col',units:bt.enemy.filter(function(u){return u.row==='back'})}
+  ];
+  var enemyHTML='';
+  enemyCols.forEach(function(col){
+    enemyHTML+='<div class="battle-col '+col.cls+'"><div class="battle-col-label">'+col.label+'</div>';
+    col.units.forEach(function(u){enemyHTML+=renderBattleUnit(u,bt.enemy.indexOf(u),'e')});
+    if(!col.units.length)enemyHTML+='<div style="width:44px;height:58px"></div>';
+    enemyHTML+='</div>';
+  });
+  document.getElementById('bt-enemy').innerHTML=enemyHTML;
+}
+
+function hasBuff(side,idx,type){var bt=S.bt;if(!bt)return false;for(var i=0;i<bt.buffs.length;i++){var b=bt.buffs[i];if(b.side===side&&b.idx===idx&&b.type===type)return true}return false}
+
+function onWin(){
+  if(S.bt&&S.bt.isArena){
+    // Arena win
+    var npcRank=S.bt.arenaRank||51;
+    var pillReward=Math.floor(5+npcRank*0.5);
+    var silverReward=Math.floor(500+npcRank*100);
+    var goldReward=npcRank<=3?30:(npcRank<=10?10:0);
+    S.advPill+=pillReward;S.silver+=silverReward;
+    if(goldReward>0)S.gold+=goldReward;
+    S.bt.arenaPill=pillReward;S.bt.arenaSilver=silverReward;S.bt.arenaGold=goldReward;
+    // Swap ranks
+    if(S.arena&&S.arena.rank>npcRank){
+      var npc=S.arena.npcs.find(function(n){return n.rank===npcRank});
+      if(npc){npc.rank=S.arena.rank}
+      S.arena.rank=npcRank;
+    }
+  }else if(S.bt.cid){if(!S.ch[S.bt.cid])S.ch[S.bt.cid]={c:0};S.ch[S.bt.cid].c++;
+  S.silver+=R(200,500);S.exp+=R(100,300);
+  var total=0;CHAPTERS.forEach(function(ch){if(S.ch[ch.id])total+=S.ch[ch.id].c||0});
+  S.stage=Math.max(S.stage||1,total+1);
+  if(Math.random()<.15){var h=roll();if(!S.own[h.id])S.own[h.id]={lv:1,n:1,advCount:0,equip:{}};else S.own[h.id].n++;S.bt.dropHero=h}
+  if(Math.random()<.2){var types=['weapon','armor','helmet','boots'];var t=types[R(0,3)];var q=R(1,3);var s=R(1,3);
+    var eid='eq_'+Date.now()+'_'+R(1000,9999);S.equips[eid]={type:t,star:s,quality:q};S.bt.dropEquip={id:eid,type:t,star:s,quality:q}}
+  }save()}
+
+function showResult(){
+  if(!S.bt)return;var won=S.bt.won;
+  var allyDead=S.bt.ally.filter(function(u){return u.chp<=0}).length;
+  var enemyDead=S.bt.enemy.filter(function(u){return u.chp<=0}).length;
+  if(won)onWin();
+  // MVP
+  var mvp=S.bt.ally.reduce(function(best,u){return(!best||u.totalDmgDealt>best.totalDmgDealt)?u:best},null);
+  var silverReward=won?R(200,500):0;var expReward=won?R(100,300):0;
+  var dropHero=S.bt.dropHero||null;var dropEquip=S.bt.dropEquip||null;
+  var type=won?'win':(S.bt.round>=S.bt.maxRounds?'draw':'lose');var icon=won?'🏆':(S.bt.round>=S.bt.maxRounds?'⏰':'💀');
+  var title=won?'胜 利':(S.bt.round>=S.bt.maxRounds?'超 时':'失 败');
+  var mvpHtml='';
+  if(mvp){
+    var mvpColor=SCOLOR[mvp.star]||'#9e9e9e';
+    mvpHtml='<div class="result-mvp"><div class="result-mvp-label">⭐ MVP</div>'+
+      '<div class="result-mvp-name" style="color:'+mvpColor+'">'+mvp.name+'</div>'+
+      '<div class="result-mvp-dmg">'+mvp.totalDmgDealt+'</div></div>';
+  }
+  var rewardHTML='';
+  if(won&&S.bt&&S.bt.isArena){
+    rewardHTML='<div class="result-rewards"><div class="result-rewards-title">🎁 竞技场奖励</div>'+
+      '💊 进阶丹 +'+(S.bt.arenaPill||0)+'<br>💰 银币 +'+(S.bt.arenaSilver||0);
+    if(S.bt.arenaGold>0)rewardHTML+='<br>🪙 金条 +'+S.bt.arenaGold;
+    rewardHTML+='<br><span style="color:var(--accent)">排名提升至 #'+S.arena.rank+'</span></div>';
+  }else if(won){
+    rewardHTML='<div class="result-rewards"><div class="result-rewards-title">🎁 战斗奖励</div>'+
+      '💰 银币 +'+silverReward+'<br>📖 经验 +'+expReward;
+    if(dropHero)rewardHTML+='<br>⭐ 掉落 ★'+dropHero.star+' '+dropHero.name;
+    if(dropEquip)rewardHTML+='<br>⚔️ 掉落 '+QUALITY_NAMES[dropEquip.quality]+EQ_TYPES[dropEquip.type]+' ★'+dropEquip.star;
+    rewardHTML+='</div>';
+  }
+  document.getElementById('result-box').innerHTML='<div class="result-icon">'+icon+'</div>'+
+    '<div class="result-title '+type+'">'+title+'</div>'+mvpHtml+
+    '<div class="result-stats">'+
+    '<div class="result-stat"><div class="result-stat-label">回合数</div><div class="result-stat-val">'+S.bt.round+'</div></div>'+
+    '<div class="result-stat"><div class="result-stat-label">敌方击杀</div><div class="result-stat-val" style="color:'+(enemyDead?'#4caf50':'#f44336')+'">'+enemyDead+'/5</div></div></div>'+
+    rewardHTML+'<button class="btn btn-full '+(won?'btn-accent':'')+'" onclick="closeResult()" style="margin-top:10px">确 认</button>'+
+    '<div class="result-countdown" id="result-cd">3秒后自动关闭</div>';
+  document.getElementById('result-ov').classList.add('show');
+  var cd=3;var cdTimer=setInterval(function(){
+    cd--;
+    var el=document.getElementById('result-cd');
+    if(el)el.textContent=cd+'秒后自动关闭';
+    if(cd<=0){clearInterval(cdTimer);closeResult()}
+  },1000);
+  S.bt._cdTimer=cdTimer;
+}
+
+function closeResult(){
+  if(S.bt&&S.bt._cdTimer)clearInterval(S.bt._cdTimer);
+  document.getElementById('result-ov').classList.remove('show');
+  var wasArena=S.bt&&S.bt.isArena;S.bt=null;
+  if(wasArena){go('konoha');setTimeout(function(){openArena()},100)}
+  else go('training');
+}
+
+function toggleSpeed(){if(!S.bt)return;S.bt.speed=S.bt.speed==='normal'?'fast':'normal';
+  var btn=document.getElementById('bt-spd-btn');btn.textContent=S.bt.speed==='fast'?'🐢 正常':'⏩ 加速';
+  toast(S.bt.speed==='fast'?'⚡ 加速模式':'🐢 正常速度')}
+
+function skipBattle(){if(!S.bt||S.bt.done)return;S.bt.running=false;var bt=S.bt;
+  while(!bt.done&&bt.round<bt.maxRounds){bt.round++;var units=[];
+    bt.ally.forEach(function(u,i){if(u.chp>0)units.push({side:'a',idx:i})});
+    bt.enemy.forEach(function(u,i){if(u.chp>0)units.push({side:'e',idx:i})});
+    units.sort(function(a,b){var ua=bt[a.side==='a'?'ally':'enemy'][a.idx];var ub=bt[b.side==='a'?'ally':'enemy'][b.idx];return ub.spd-ua.spd});
+    for(var k=0;k<units.length;k++){
+      var u=units[k];if(bt.done)break;var src=u.side==='a'?bt.ally[u.idx]:bt.enemy[u.idx];if(!src||src.chp<=0)continue;
+      var tSide=u.side==='a'?'e':'a';var targetArr=tSide==='e'?bt.enemy:bt.ally;
+      var frontT=targetArr.filter(function(e){return e&&e.chp>0&&e.row==='front'});
+      var midT=targetArr.filter(function(e){return e&&e.chp>0&&e.row==='mid'});
+      var targets=frontT.length>0?frontT:(midT.length>0?midT:targetArr.filter(function(e){return e&&e.chp>0}));
+      if(!targets.length)break;var tgt=targets[R(0,targets.length-1)];
+      src.rage=Math.min((src.mrage||100),(src.rage||0)+20);var rageBonus=src.rage>=(src.mrage||100)?1.5:1;if(src.rage>=(src.mrage||100))src.rage=0;
+      var dmg=Math.max(1,Math.floor(src.atk*rageBonus)-Math.floor(tgt.def*0.5));if(Math.random()<0.15)dmg=Math.floor(dmg*1.5);
+      if(tgt.shield>0){var absorb=Math.min(tgt.shield,dmg);tgt.shield-=absorb;dmg-=absorb}tgt.chp=Math.max(0,tgt.chp-dmg);tgt.rage=Math.min((tgt.mrage||100),(tgt.rage||0)+15);
+      src.totalDmgDealt=(src.totalDmgDealt||0)+dmg;
+    }
+    var aa=bt.ally.filter(function(u){return u.chp>0}).length;var ea=bt.enemy.filter(function(u){return u.chp>0}).length;
+    if(!ea){bt.done=true;bt.won=true}else if(!aa){bt.done=true}
+  }
+  renderBF();showResult()}
+
+// ===== 离线收益弹窗 =====
+function closeOffline(){document.getElementById('offline-modal').classList.remove('show')}
+
+function showOfflinePopup(income){
+  var box=document.getElementById('offline-box');
+  box.innerHTML='<div class="hero-select-title">📬 离线收益</div>'+
+    '<div style="text-align:center;padding:10px;font-size:12px;line-height:2">'+
+    '<div style="color:var(--dim)">离线 '+income.minutes+' 分钟</div>'+
+    '📖 经验 +'+income.exp+'<br>💰 银币 +'+income.silver+'<br>💊 进阶丹 +'+income.advPill+'</div>'+
+    '<div style="text-align:center;margin-top:10px"><button class="btn btn-sm btn-accent" onclick="closeOffline()">领取</button></div>';
+  document.getElementById('offline-modal').classList.add('show')}
+
+// ===== 初始化 =====
+function resizeGame(){var dw=430,dh=688;var vw=window.innerWidth,vh=window.innerHeight;
+  var s=Math.min(vw/dw,vh/dh);var f=document.querySelector('.game-frame');
+  f.style.transform='scale('+s+')';f.style.transformOrigin='top left';
+  var realW=dw*s,realH=dh*s;f.style.marginLeft=Math.max(0,(vw-realW)/2)+'px';f.style.marginTop=Math.max(0,(vh-realH)/2)+'px'}
+window.addEventListener('resize',resizeGame);
+
+function initArena(){
+  if(!S.arena){
+    var ARENA_NPC_NAMES=['漩涡大和','日向宁次','猿飞阿斯玛','旗木卡卡西','宇智波佐助',
+      '春野樱','我爱罗','勘九郎','手鞠','迈特凯',
+      '日向雏田','犬冢牙','油女志乃','奈良鹿丸','山中井野',
+      '秋道丁次','李洛克','天天','御手洗红豆','不知火玄间',
+      '月光疾风','卯月夕颜','森乃伊比喜','千手纲手','自来也',
+      '大蛇丸','志村团藏','猿飞日斩','波风水门','漩涡玖辛奈',
+      '千手柱间','千手扉间','宇智波斑','宇智波鼬','宇智波止水',
+      '长门','小南','蝎','迪达拉','飞段',
+      '角都','鬼鲛','桃地再不斩','白','照美冥',
+      '大野木','罗砂','奇拉比','干柿鬼鲛','迈特凯·八门'];
+    var npcs=[];
+    for(var i=0;i<50;i++){
+      var rank=i+1;
+      var power=Math.floor(3000+(51-rank)*200+Math.random()*500);
+      npcs.push({name:ARENA_NPC_NAMES[i]||('忍者'+rank),power:power,rank:rank});
+    }
+    S.arena={rank:51,challenges:5,resetDate:getTodayStr(),npcs:npcs};
+    save();
+  }
+  if(S.arena.resetDate!==getTodayStr()){S.arena.challenges=5;S.arena.resetDate=getTodayStr();save()}
+}
+
+function openArena(){
+  initArena();
+  if(S.arena.resetDate!==getTodayStr()){S.arena.challenges=5;S.arena.resetDate=getTodayStr();save()}
+  document.getElementById('arena-ov').classList.add('show');
+  var topbar=document.getElementById('global-topbar');
+  var navbar=document.getElementById('global-navbar');
+  topbar.style.display='none';navbar.style.display='none';
+  renderArena();
+}
+
+function closeArena(){
+  document.getElementById('arena-ov').classList.remove('show');
+  var topbar=document.getElementById('global-topbar');
+  var navbar=document.getElementById('global-navbar');
+  if(_currentScreen!=='battle'){topbar.style.display='flex';navbar.style.display='flex'}
+  res();
+}
+
+function renderArena(){
+  initArena();
+  var infoEl=document.getElementById('arena-info');
+  infoEl.innerHTML='<span>排名: <b>#'+S.arena.rank+'</b></span><span>战力: <b>'+calcPower()+'</b></span><span>挑战: <b>'+S.arena.challenges+'/5</b></span>';
+  var listEl=document.getElementById('arena-list');
+  var npcs=S.arena.npcs;var myRank=S.arena.rank;
+  var challengers=[];
+  for(var i=0;i<npcs.length;i++){
+    if(npcs[i].rank>=myRank-5&&npcs[i].rank<myRank){challengers.push(npcs[i])}
+  }
+  challengers.sort(function(a,b){return a.rank-b.rank});
+  if(!challengers.length){challengers=npcs.slice(0,5).sort(function(a,b){return a.rank-b.rank})}
+  var html='';
+  challengers.slice(0,5).forEach(function(npc){
+    var pillReward=Math.floor(5+(51-npc.rank)*0.5);
+    var silverReward=Math.floor(500+(51-npc.rank)*100);
+    html+='<div class="arena-challenger">'+
+      '<div class="rank">#'+npc.rank+'</div>'+
+      '<div class="info"><div class="name">'+npc.name+'</div><div class="power">战力 '+npc.power+'</div><div class="reward">奖励: 💊'+pillReward+' 💰'+silverReward+'</div></div>'+
+      '<button class="btn btn-sm btn-fire" onclick="challengeArena('+npc.rank+')">挑战</button>'+
+      '</div>';
+  });
+  listEl.innerHTML=html;
+  var bottomEl=document.getElementById('arena-bottom');
+  var buyHtml=S.arena.challenges<=0&&S.gold>=100?'<button class="btn btn-sm btn-gold" onclick="buyArenaChallenge()">🪙100 购买1次</button>':'';
+  bottomEl.innerHTML='<span>⚡体力: <b>'+S.sta+'</b> | 每次消耗10点</span>'+buyHtml;
+}
+
+function challengeArena(npcRank){
+  if(S.arena.challenges<=0){toast('今日挑战次数已用完');return}
+  if(S.sta<10){toast('体力不足(需10点)');return}
+  var npc=S.arena.npcs.find(function(n){return n.rank===npcRank});
+  if(!npc){toast('对手不存在');return}
+  openFormation(function(){
+    doArenaBattle(npcRank,npc);
+  },'arena');
+}
+
+function doArenaBattle(npcRank,npc){
+  document.getElementById('arena-ov').classList.remove('show');
+  S.sta-=10;S.arena.challenges--;
+  var mult=npc.power/2000;
+  var pool=HEROES.filter(function(h){return h.star<=3});
+  var enemies=[];
+  for(var i=0;i<5;i++){
+    var h=pool[R(0,pool.length-1)];var ehp=Math.floor(h.hp*mult);
+    var row=i<2?'front':(i<4?'mid':'back');
+    enemies.push(Object.assign({},h,{hp:ehp,mhp:ehp,chp:ehp,atk:Math.floor(h.atk*mult),def:Math.floor(h.def*mult),
+      skill:genSkill(h.job,h.star),rageSkill:genRageSkill(h.job,h.star),
+      shield:0,maxShield:0,rage:0,mrage:100,row:row,lv:1,totalDmgDealt:0}));
+  }
+  startBattle('竞技场 #'+npcRank+' '+npc.name,enemies,null);
+  S.bt.isArena=true;S.bt.arenaRank=npcRank;
+  save();res();
+}
+
+function buyArenaChallenge(){
+  if(S.gold<100){toast('金条不足');return}
+  S.gold-=100;S.arena.challenges++;save();renderArena();res();toast('购买1次挑战机会');
+}
+
+function init(){
+  if(!load()){
+    var s1=HEROES.filter(function(h){return h.star===1}).slice(0,3);
+    var s2=HEROES.filter(function(h){return h.star===2}).slice(0,2);
+    var initHeroes=s1.concat(s2);
+    initHeroes.forEach(function(h){S.own[h.id]={lv:1,n:1,advCount:0,equip:{}}});
+    S.team=[s1[0]?s1[0].id:null,s1[1]?s1[1].id:null,null,s2[0]?s2[0].id:null,s1[2]?s1[2].id:null,null,s2[1]?s2[1].id:null,null,null];
+    for(var i=0;i<3;i++){
+      var types=['weapon','armor','helmet','boots'];
+      var t=types[R(0,3)];
+      S.equips['eq_init_'+i]={type:t,star:1,quality:1};
+    }
+    save();
+  }
+  initArena();
+  checkQuickTrainReset();
+  var income=calcOfflineIncome();
+  if(income){
+    S.exp+=income.exp;S.silver+=income.silver;S.advPill+=income.advPill;
+    S.lastOnline=Date.now();save();
+    setTimeout(function(){showOfflinePopup(income)},500);
+  }
+  resizeGame();
+  var frame=document.querySelector('.game-frame');
+  var navbar=document.createElement('div');
+  navbar.className='navbar';navbar.id='global-navbar';
+  frame.appendChild(navbar);
+  go('training');
+}
+init();
+</script>
+</body>
+</html>
